@@ -14,4 +14,6 @@ public interface IDatabaseSyncService
         DatabaseSyncMode mode, CancellationToken token);
     /// <summary>重新验证并执行原计划；任何执行尝试后都需要重新比较。</summary>
     Task ApplyAsync(DatabaseSyncPlan plan, CancellationToken token);
+    /// <summary>仅执行原预览中指定的可执行差异。索引从零开始，对应 Differences 的原始顺序。</summary>
+    Task ApplyAsync(DatabaseSyncPlan plan, IReadOnlyList<int> selectedIndices, CancellationToken token);
 }

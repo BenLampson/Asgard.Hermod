@@ -6,24 +6,42 @@ namespace Asgard.Hermod.Core;
 /// <summary>以目标端方言生成增量计划，无法无损应用的差异仍展示给用户。</summary>
 internal sealed class DatabaseSyncComparison
 {
-    internal sealed record SchemaChange(string Table, string Sql, string SourceStamp, string? TargetStamp);
-    internal sealed record RowChange(string Table, string TableStamp, string Fingerprint);
+    internal abstract record Change(string Table);
+    internal sealed record SchemaChange(string Table, string? Column, string Sql, string SourceStamp, string? TargetStamp) : Change(Table);
+    internal sealed record RowChange(string Table, string SourceStamp, string TargetStamp, string Fingerprint) : Change(Table);
     internal List<DatabaseSyncDifference> Differences { get; } = [];
-    internal List<SchemaChange> Schema { get; } = [];
-    internal List<RowChange> Rows { get; } = [];
+    private readonly Dictionary<int, Change> _actions = [];
     private readonly Dictionary<string, DatabaseSyncTable?> _targetBaselines = new(StringComparer.Ordinal);
 
-    internal DatabaseSyncSchemaChange[] SchemaBatches() => Schema.GroupBy(change => change.Table, StringComparer.Ordinal)
+    internal Change[] AllActions() => _actions.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray();
+
+    internal Change[] SelectActions(IReadOnlyList<int>? indices)
+    {
+        // 按预览的原始顺序复制动作，之后不再读取调用方可能改动的勾选集合。
+        if (indices is null || indices.Count == 0 || indices.Count > _actions.Count)
+            throw Text.Exception("DbSyncChangesInvalid");
+        var unique = new SortedSet<int>();
+        foreach (int index in indices)
+        {
+            if (!_actions.ContainsKey(index) || !unique.Add(index)) throw Text.Exception("DbSyncChangesInvalid");
+        }
+        return unique.Select(index => _actions[index]).ToArray();
+    }
+
+    internal DatabaseSyncSchemaChange[] SchemaBatches(IEnumerable<SchemaChange> changes) => changes.GroupBy(change => change.Table, StringComparer.Ordinal)
         .Select(group => new DatabaseSyncSchemaChange(group.Key, _targetBaselines[group.Key], group.Select(c => c.Sql).ToArray())).ToArray();
 
     internal static async Task<DatabaseSyncComparison> ReadAsync(IDatabaseSyncProvider provider,
         IDatabaseSyncSession source, string sourceSchema, IDatabaseSyncSession target, string targetSchema,
-        DatabaseSyncMode mode, CancellationToken token)
+        DatabaseSyncMode mode, IReadOnlyList<Change>? selected, CancellationToken token)
     {
         var result = new DatabaseSyncComparison();
         var left = (await source.ReadTablesAsync(sourceSchema, null, token).ConfigureAwait(false)).ToDictionary(t => t.Name, StringComparer.Ordinal);
         var right = (await target.ReadTablesAsync(targetSchema, null, token).ConfigureAwait(false)).ToDictionary(t => t.Name, StringComparer.Ordinal);
-        foreach (string name in left.Keys.Union(right.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        var selectedTables = selected?.Select(change => change.Table).ToHashSet(StringComparer.Ordinal);
+        var rowTables = selected?.OfType<RowChange>().Select(change => change.Table).ToHashSet(StringComparer.Ordinal);
+        IEnumerable<string> names = selectedTables is null ? left.Keys.Union(right.Keys, StringComparer.Ordinal) : selectedTables;
+        foreach (string name in names.Order(StringComparer.Ordinal))
         {
             token.ThrowIfCancellationRequested();
             if (!left.TryGetValue(name, out var table))
@@ -33,7 +51,7 @@ internal sealed class DatabaseSyncComparison
             }
             right.TryGetValue(name, out var destination);
             bool structureMatches = result.CompareStructure(target, targetSchema, table, destination, mode);
-            if (mode == DatabaseSyncMode.Structure) continue;
+            if (mode == DatabaseSyncMode.Structure || rowTables is not null && !rowTables.Contains(name)) continue;
             if (!structureMatches || destination is null)
             {
                 result.Note(name, "DbSyncDataNeedsStructure");
@@ -52,8 +70,9 @@ internal sealed class DatabaseSyncComparison
             }
             if (delta.Changes.Count > 0)
             {
-                result.Differences.Add(new(name, Text.Format("DbSyncRowCounts", delta.Inserts, delta.Changes.Count - delta.Inserts), true));
-                result.Rows.Add(new(name, Stamp(table), delta.Fingerprint));
+                result._actions.Add(result.Differences.Count, new RowChange(name, Stamp(table), Stamp(destination), delta.Fingerprint));
+                result.Differences.Add(new(name, Text.Format("DbSyncRowCounts", delta.Inserts, delta.Changes.Count - delta.Inserts), true)
+                { ChangeKey = ActionKey("rows", name, null) });
             }
             if (delta.Retained > 0) result.Note(name, "DbSyncRowsRetained", delta.Retained);
         }
@@ -70,7 +89,7 @@ internal sealed class DatabaseSyncComparison
             {
                 string? sql = target.CreateTableSql(targetSchema, source);
                 if (sql is null) Note(source.Name, "DbSyncCreateManual");
-                else Add(source, null, sql, Text.Get("DbSyncCreateTable"));
+                else Add(source, null, null, sql, Text.Get("DbSyncCreateTable"));
             }
             return false;
         }
@@ -78,21 +97,23 @@ internal sealed class DatabaseSyncComparison
         bool sameProperties = source.Signature == destination.Signature && source.PrimaryKey.SequenceEqual(destination.PrimaryKey);
         var existing = destination.Columns.ToDictionary(c => c.Name, StringComparer.Ordinal);
         var expected = source.Columns.ToDictionary(c => c.Name, StringComparer.Ordinal);
-        bool matchingPrefix = destination.Columns.Count <= source.Columns.Count &&
-            destination.Columns.Select((c, i) => c.Name == source.Columns[i].Name && c.Signature == source.Columns[i].Signature).All(equal => equal);
-        bool identical = sameProperties && matchingPrefix && destination.Columns.Count == source.Columns.Count;
-        if (identical || !showStructure) return identical;
+        bool matchingExisting = destination.Columns.All(c => expected.TryGetValue(c.Name, out var original) && c.Signature == original.Signature);
+        bool dataCompatible = sameProperties && matchingExisting && destination.Columns.Count == source.Columns.Count;
+        bool commonOrderMatches = source.Columns.Where(c => existing.ContainsKey(c.Name)).Select(c => c.Name)
+            .SequenceEqual(destination.Columns.Where(c => expected.ContainsKey(c.Name)).Select(c => c.Name));
+        if (!showStructure || dataCompatible && commonOrderMatches) return dataCompatible;
         if (!sameProperties) Note(source.Name, "DbSyncTableProperties");
         foreach (var column in destination.Columns.Where(c => !expected.ContainsKey(c.Name)))
             Note(source.Name, "DbSyncTargetColumn", column.Name);
-        if (!source.Columns.Where(c => existing.ContainsKey(c.Name)).Select(c => c.Name)
-            .SequenceEqual(destination.Columns.Where(c => expected.ContainsKey(c.Name)).Select(c => c.Name)))
-            Note(source.Name, "DbSyncColumnOrder");
-        bool canAppend = sameProperties && matchingPrefix;
+        if (!commonOrderMatches) Note(source.Name, "DbSyncColumnOrder");
+        // 可独立追加的字段允许单独勾选。行操作按列名投影，即使附加顺序不同也能继续同步。
+        bool canAppend = sameProperties && matchingExisting;
+        bool appended = false, appendsBeforeExisting = false;
         foreach (var column in source.Columns)
         {
             if (existing.TryGetValue(column.Name, out var current))
             {
+                appendsBeforeExisting |= appended;
                 if (column.Signature != current.Signature)
                 {
                     string detail = column.Definition is not null && current.Definition is not null && column.Definition != current.Definition
@@ -102,22 +123,26 @@ internal sealed class DatabaseSyncComparison
                 continue;
             }
             string? sql = canAppend && column.CanAdd ? target.AddColumnSql(targetSchema, source.Name, column) : null;
-            if (sql is null)
+            if (sql is null) Note(source.Name, "DbSyncColumnManual", column.Name);
+            else
             {
-                canAppend = false;
-                Note(source.Name, "DbSyncColumnManual", column.Name);
+                Add(source, destination, column.Name, sql, Text.Format("DbSyncAddColumn", column.Name));
+                appended = true;
             }
-            else Add(source, destination, sql, Text.Format("DbSyncAddColumn", column.Name));
         }
-        return false;
+        if (commonOrderMatches && appendsBeforeExisting) Note(source.Name, "DbSyncAppendOrder");
+        return dataCompatible;
     }
 
-    private void Add(DatabaseSyncTable source, DatabaseSyncTable? destination, string sql, string description)
+    private void Add(DatabaseSyncTable source, DatabaseSyncTable? destination, string? column, string sql, string description)
     {
         _targetBaselines[source.Name] = destination;
-        Schema.Add(new(source.Name, sql, Stamp(source), destination is null ? null : Stamp(destination)));
-        Differences.Add(new(source.Name, description, true) { Detail = sql });
+        _actions.Add(Differences.Count, new SchemaChange(source.Name, column, sql, Stamp(source), destination is null ? null : Stamp(destination)));
+        Differences.Add(new(source.Name, description, true) { Detail = sql, ChangeKey = ActionKey("schema", source.Name, column) });
     }
+
+    private static string ActionKey(string kind, string table, string? column) =>
+        JsonSerializer.Serialize(new[] { kind, table, column });
 
     private void Note(string table, string key, params object?[] args) =>
         Differences.Add(new(table, Text.Format(key, args), false));

@@ -81,14 +81,19 @@ and schema on the left and the target on the right. Both sides can belong to the
 PostgreSQL instance. The arrow at the top shows the chosen direction. Use the swap
 button to reverse it.
 
-Choose table structure, table data, or both. Comparison starts automatically when both
-schemas are selected. Select **Next** to see the differences by table and inspect the
-SQL for supported changes. **Back** preserves your selections. **Sync to target** asks
-you to confirm the target before writing.
+Choose **Options** to set the comparison scope and click **Compare**. Check the
+tables, column additions and per-table data changes to sync. **Preview selected
+changes** shows only those operations and their DDL or row counts. Use **Back** to
+adjust the selection or **Sync to target** to confirm and execute it. The result
+page reports the outcome and offers a fresh comparison.
+
+On the connection page, **Save profile** and **Load profile** reuse the endpoints,
+schemas and options. Returning there after selecting changes also lets you save the
+checked objects. Loading a profile leaves comparison and execution under user control.
 
 Structure sync creates ordinary heap tables with supported built-in column types,
 primary keys and unique constraints. It can reproduce identity definitions and
-their sequence options, and append eligible nullable columns in source order.
+their sequence options, and append selected eligible nullable columns. Selected columns are appended in source order within each batch. A column skipped and appended later can have a different physical position on the target.
 Differences involving existing column types, foreign keys, standalone indexes,
 computed columns or user-defined expressions require review in SQL. Before applying
 structural changes, Hermod locks the existing target tables and rechecks their

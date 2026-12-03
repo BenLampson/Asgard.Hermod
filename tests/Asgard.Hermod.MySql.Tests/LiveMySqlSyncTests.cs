@@ -15,18 +15,7 @@ public sealed class LiveMySqlSyncTests
     public async Task PreviewApplyAndCompareAgainAcrossDatabases()
     {
         var token = TestContext.Current.CancellationToken;
-        var options = new InstanceConnectionOptions
-        {
-            TypeId = MySqlIds.Type,
-            ProviderId = MySqlIds.Direct,
-            Parameters = new Dictionary<string, string>
-            {
-                ["host"] = "127.0.0.1",
-                ["port"] = Environment.GetEnvironmentVariable("HERMOD_MYSQL_TEST_PORT")!,
-                ["user"] = "root",
-                ["tls"] = "required"
-            }
-        };
+        var options = LocalOptions();
         var factory = new MySqlSessionFactory(new NoSsh());
         var provider = new MySqlSyncProvider(factory);
         var service = new DatabaseSyncService(new Configurations(options), [provider]);
@@ -135,6 +124,97 @@ public sealed class LiveMySqlSyncTests
             await admin.ExecuteAsync($"DROP DATABASE IF EXISTS {left}; DROP DATABASE IF EXISTS {right}", "", CancellationToken.None);
         }
     }
+
+    [Fact(Skip = "Set HERMOD_MYSQL_TEST_PORT to use a disposable local MySQL server.", SkipUnless = nameof(Enabled))]
+    public async Task PartialSelectionAppliesOnlyApprovedColumnsAndRowGroups()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var options = LocalOptions();
+        var factory = new MySqlSessionFactory(new NoSsh());
+        var service = new DatabaseSyncService(new Configurations(options), [new MySqlSyncProvider(factory)]);
+        string suffix = Guid.NewGuid().ToString("N");
+        string left = "sync_from_" + suffix, right = "sync_into_" + suffix;
+        var source = new DatabaseSyncEndpoint("local", left, left);
+        var target = new DatabaseSyncEndpoint("local", right, right);
+        await using var admin = await factory.OpenAsync(options, token);
+
+        async Task<MySqlExecution> Run(string sql)
+        {
+            var result = await admin.ExecuteAsync(sql, "", token);
+            Assert.Null(result.Failure);
+            return result;
+        }
+
+        static int Index(DatabaseSyncPlan plan, string table, string? column = null) =>
+            Assert.Single(plan.Differences.Index(), pair => pair.Item.Actionable && pair.Item.Table == table
+                && (column is null || pair.Item.Detail.Contains(MySqlSql.Quote(column), StringComparison.Ordinal))).Index;
+
+        Task<DatabaseSyncPlan> Compare() => service.CompareAsync(source, target, DatabaseSyncMode.StructureAndData, token);
+
+        try
+        {
+            await Run($"CREATE DATABASE {left}; CREATE DATABASE {right}");
+            await Run($"""
+                CREATE TABLE {left}.orders (id INT PRIMARY KEY, total INT, warehouse VARCHAR(20), shipped_day INT);
+                CREATE TABLE {right}.orders (id INT PRIMARY KEY, total INT);
+                CREATE TABLE {left}.items (id INT PRIMARY KEY, qty INT);
+                CREATE TABLE {right}.items LIKE {left}.items;
+                CREATE TABLE {left}.stock LIKE {left}.items;
+                CREATE TABLE {right}.stock LIKE {left}.items;
+                CREATE TABLE {left}.payments (id INT PRIMARY KEY);
+                INSERT INTO {left}.orders VALUES (1, 100, 'dock-A', 7);
+                INSERT INTO {right}.orders VALUES (1, 10);
+                INSERT INTO {left}.items VALUES (1, 8), (2, 9);
+                INSERT INTO {right}.items VALUES (1, 1);
+                INSERT INTO {left}.stock VALUES (1, 12);
+                INSERT INTO {right}.stock VALUES (1, 1);
+                """);
+
+            var mixed = await Compare();
+            // 仅选第二个新增字段和一个数据组；未勾选表并发变化仍然保留。
+            await Run($"UPDATE {right}.stock SET qty=77");
+            await service.ApplyAsync(mixed, [Index(mixed, "orders", "shipped_day"), Index(mixed, "items")], token);
+            string readColumns = $"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='{right}' AND TABLE_NAME='orders' ORDER BY ORDINAL_POSITION";
+            Assert.Equal(["id", "total", "shipped_day"], (await Run(readColumns)).Results[0].Rows.Select(r => r[0]));
+            Assert.Equal([8, 9], (await Run($"SELECT qty FROM {right}.items ORDER BY id")).Results[0].Rows.Select(r => r[0]));
+            Assert.Equal(77, (await Run($"SELECT qty FROM {right}.stock")).Results[0].Rows[0][0]);
+            Assert.Equal(10, (await Run($"SELECT total FROM {right}.orders")).Results[0].Rows[0][0]);
+            string countPayments = $"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='{right}' AND TABLE_NAME='payments'";
+            Assert.Equal(0L, (await Run(countPayments)).Results[0].Rows[0][0]);
+
+            var stale = await Compare();
+            await Run($"UPDATE {right}.stock SET qty=88");
+            var conflict = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(stale, [Index(stale, "stock")], token));
+            Assert.Equal("DbSyncStale", conflict.Data["Hermod.ResourceKey"]);
+
+            var remainder = await Compare();
+            await service.ApplyAsync(remainder, [Index(remainder, "orders", "warehouse")], token);
+            Assert.Equal(["id", "total", "shipped_day", "warehouse"], (await Run(readColumns)).Results[0].Rows.Select(r => r[0]));
+            // 两端物理列序不同，数据处理仍基于列名，且不增加未选的缺失表。
+            var rows = await Compare();
+            await service.ApplyAsync(rows, [Index(rows, "orders")], token);
+            Assert.Equal([100, "dock-A", 7], (await Run($"SELECT total, warehouse, shipped_day FROM {right}.orders")).Results[0].Rows[0]);
+            Assert.Equal(88, (await Run($"SELECT qty FROM {right}.stock")).Results[0].Rows[0][0]);
+            Assert.Equal(0L, (await Run(countPayments)).Results[0].Rows[0][0]);
+        }
+        finally
+        {
+            await admin.ExecuteAsync($"DROP DATABASE IF EXISTS {left}; DROP DATABASE IF EXISTS {right}", "", CancellationToken.None);
+        }
+    }
+
+    private static InstanceConnectionOptions LocalOptions() => new()
+    {
+        TypeId = MySqlIds.Type,
+        ProviderId = MySqlIds.Direct,
+        Parameters = new Dictionary<string, string>
+        {
+            ["host"] = "127.0.0.1",
+            ["port"] = Environment.GetEnvironmentVariable("HERMOD_MYSQL_TEST_PORT")!,
+            ["user"] = "root",
+            ["tls"] = "required"
+        }
+    };
 
     private sealed class NoSsh : ISshTcpStreamFactory
     {

@@ -6,11 +6,6 @@
     Title="{loc:Loc DbSyncTitle}" Width="880" Height="660" MinWidth="650" MinHeight="540" ResizeMode="CanResize">
     <controls:HermodDialog.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhen" />
-        <Style x:Key="SetupOnly" TargetType="FrameworkElement">
-            <Style.Triggers><DataTrigger Binding="{Binding IsReviewing}" Value="True">
-                <Setter Property="Visibility" Value="Collapsed" />
-            </DataTrigger></Style.Triggers>
-        </Style>
         <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="Foreground" Value="{DynamicResource TextBodyBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -122,41 +117,69 @@
                 </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
+        <Style x:Key="PageHeading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="20" /><Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Focusable" Value="True" /><Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
+        </Style>
+        <Style x:Key="ReadOnlyDetail" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True" /><Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" /><Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MinLines" Value="2" /><Setter Property="MaxHeight" Value="130" />
+            <Setter Property="VerticalContentAlignment" Value="Top" /><Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" /><Setter Property="AutomationProperties.Name" Value="{loc:Loc DbSyncDetails}" />
+            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="ChangeList" TargetType="ListBox">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource DifferenceRow}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" /><Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style x:Key="ListFrame" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" /><Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style x:Key="ProfileIcon" TargetType="controls:IconView">
+            <Setter Property="Width" Value="14" /><Setter Property="Height" Value="14" /><Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        </Style>
     </controls:HermodDialog.Resources>
 
     <controls:HermodDialog.FooterContent>
-        <controls:DialogActionBar Height="56" Background="{DynamicResource SurfaceBrush}" Padding="22,0" HorizontalContentAlignment="Stretch">
+        <controls:DialogActionBar Height="56" Background="{DynamicResource SurfaceBrush}" Padding="16,0" HorizontalContentAlignment="Stretch">
             <DockPanel LastChildFill="False">
-                <Button x:Name="BackButton" DockPanel.Dock="Left" Content="{loc:Loc Back}" Command="{Binding BackCommand}"
-                        Visibility="{Binding IsReviewing, Converter={StaticResource VisibleWhen}}" />
+                <Button x:Name="SaveProfileButton" DockPanel.Dock="Left" IsEnabled="{Binding CanSaveProfile}" Click="OnSaveProfileClick"
+                        Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}" Style="{StaticResource CompactButton}" AutomationProperties.Name="{loc:Loc DbSyncSaveProfile}">
+                    <StackPanel Orientation="Horizontal"><controls:IconView Kind="save" Style="{StaticResource ProfileIcon}" /><TextBlock Text="{loc:Loc DbSyncSaveProfile}" /></StackPanel>
+                </Button>
+                <Button x:Name="LoadProfileButton" DockPanel.Dock="Left" Margin="6,0,0,0" IsEnabled="{Binding CanChoose}" Click="OnLoadProfileClick"
+                        Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}" Style="{StaticResource CompactButton}" AutomationProperties.Name="{loc:Loc DbSyncLoadProfile}">
+                    <StackPanel Orientation="Horizontal"><controls:IconView Kind="folder-open" Style="{StaticResource ProfileIcon}" /><TextBlock Text="{loc:Loc DbSyncLoadProfile}" /></StackPanel>
+                </Button>
+                <Button x:Name="OptionsButton" DockPanel.Dock="Left" Margin="6,0,0,0" IsEnabled="{Binding CanChoose}" Command="{Binding ToggleOptionsCommand}"
+                        Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="{loc:Loc DbSyncOptions}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource CompactButton}"><Style.Triggers>
+                        <DataTrigger Binding="{Binding ShowOptions}" Value="True"><Setter Property="Background" Value="{DynamicResource AccentWeakBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></DataTrigger>
+                    </Style.Triggers></Style></Button.Style>
+                    <StackPanel Orientation="Horizontal"><controls:IconView Kind="sliders-horizontal" Style="{StaticResource ProfileIcon}" /><TextBlock Text="{loc:Loc DbSyncOptions}" /></StackPanel>
+                </Button>
+                <Button x:Name="BackButton" DockPanel.Dock="Left" Content="{loc:Loc Back}" Command="{Binding BackCommand}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource StandardButton}"><Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSetup}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers></Style></Button.Style>
+                </Button>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="{loc:Loc Close}" IsEnabled="{Binding CanChoose}" Click="OnCloseClick" />
-                    <Button Content="{loc:Loc AgentStop}" Command="{Binding StopCommand}" Margin="8,0,0,0">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource StandardButton}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers><MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding IsReviewing}" Value="True" />
-                                    <Condition Binding="{Binding IsBusy}" Value="True" />
-                                </MultiDataTrigger.Conditions>
-                                <Setter Property="Visibility" Value="Visible" />
-                            </MultiDataTrigger></Style.Triggers>
-                        </Style></Button.Style>
-                    </Button>
-                    <Button Content="{loc:Loc DbSyncPreview}" Command="{Binding CompareCommand}" Margin="8,0,0,0"
-                            Visibility="{Binding IsReviewing, Converter={StaticResource VisibleWhen}}" />
-                    <Button x:Name="ApplyButton" Content="{loc:Loc DbSyncApply}" Command="{Binding ApplyCommand}"
-                            Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
-                            Visibility="{Binding IsReviewing, Converter={StaticResource VisibleWhen}}" />
-                    <Button x:Name="NextButton" Command="{Binding NextCommand}"
-                            AutomationProperties.Name="{loc:Loc Next}" Margin="8,0,0,0" MinWidth="90">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}"><Style.Triggers>
-                            <DataTrigger Binding="{Binding IsReviewing}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                        </Style.Triggers></Style></Button.Style>
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="{loc:Loc Next}" />
-                            <controls:IconView Kind="arrow-right" Width="14" Height="14" Margin="8,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        </StackPanel>
-                    </Button>
+                    <Button Content="{loc:Loc AgentStop}" Command="{Binding StopCommand}" Margin="6,0,0,0"
+                            Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}" />
+                    <Button x:Name="CompareButton" Content="{loc:Loc DbSyncCompare}" Command="{Binding CompareCommand}" Margin="6,0,0,0"
+                            Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}" Style="{StaticResource PrimaryButton}" />
+                    <Button x:Name="NextButton" Content="{loc:Loc DbSyncPreviewSelected}" Command="{Binding NextCommand}" Margin="6,0,0,0"
+                            Visibility="{Binding IsSelecting, Converter={StaticResource VisibleWhen}}" Style="{StaticResource PrimaryButton}" />
+                    <Button x:Name="ApplyButton" Content="{loc:Loc DbSyncApply}" Command="{Binding ApplyCommand}" Margin="6,0,0,0"
+                            Visibility="{Binding IsPreviewing, Converter={StaticResource VisibleWhen}}" Style="{StaticResource PrimaryButton}" />
+                    <Button x:Name="CompareAgainButton" Content="{loc:Loc DbSyncPreview}" Command="{Binding CompareCommand}" Margin="6,0,0,0"
+                            Visibility="{Binding IsResult, Converter={StaticResource VisibleWhen}}" Style="{StaticResource PrimaryButton}" />
                 </StackPanel>
             </DockPanel>
         </controls:DialogActionBar>
@@ -191,12 +214,12 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Style="{StaticResource SetupOnly}">
+        <Grid Grid.Row="1" Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="24,17,24,18">
                     <TextBlock Text="{loc:Loc DbSyncSelectTitle}" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock Text="{loc:Loc DbSyncSelectHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,15" />
-                    <Grid>
+                    <Grid IsEnabled="{Binding CanChoose}">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="62" /><ColumnDefinition /></Grid.ColumnDefinitions>
                         <GroupBox x:Name="SourceFields" Style="{StaticResource EndpointCard}" Header="{loc:Loc DbSyncSource}"
                                   Foreground="{DynamicResource SuccessBrush}" Content="{Binding Source}" ContentTemplate="{StaticResource EndpointPicker}" />
@@ -207,70 +230,81 @@
                         <GroupBox Grid.Column="2" Style="{StaticResource EndpointCard}" Header="{loc:Loc DbSyncTarget}"
                                   Foreground="{DynamicResource AccentTextBrush}" Content="{Binding Target}" ContentTemplate="{StaticResource EndpointPicker}" />
                     </Grid>
-                    <TextBlock Text="{loc:Loc DbSyncMode}" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
-                    <controls:SegmentedSelector x:Name="ScopeSelector" HorizontalAlignment="Left" MinWidth="310" Background="{DynamicResource SidebarBrush}" ItemsSource="{Binding Modes}"
-                                                SelectedItem="{Binding Mode}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc DbSyncMode}" />
-                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource OptionalText}">
-                            <Style.Triggers><DataTrigger Binding="{Binding IsEnabled, ElementName=NextButton}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger></Style.Triggers>
-                        </Style></TextBlock.Style>
-                    </TextBlock>
+                    <StackPanel Margin="0,16,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{loc:Loc DbSyncMode}" Style="{StaticResource FieldLabel}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding Mode.Label}" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                        <controls:SegmentedSelector x:Name="ScopeSelector" HorizontalAlignment="Left" MinWidth="310" Margin="0,6,0,0"
+                                                    Background="{DynamicResource SidebarBrush}" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}"
+                                                    Visibility="{Binding ShowOptions, Converter={StaticResource VisibleWhen}}" IsEnabled="{Binding CanChoose}"
+                                                    DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc DbSyncMode}" />
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource TextMutedBrush}"
+                                   Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="24,16,24,14" Visibility="{Binding IsReviewing, Converter={StaticResource VisibleWhen}}">
+        <Grid Grid.Row="1" Margin="24,14,24,14" Visibility="{Binding IsSelecting, Converter={StaticResource VisibleWhen}}">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
                 <RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0">
-                    <TextBlock Text="{loc:Loc DbSyncMode}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" HorizontalAlignment="Right" />
-                    <TextBlock Text="{Binding Mode.Label}" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,2,0,0" />
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Mode.Label}" Margin="12,3,0,0" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
                 <StackPanel>
-                    <TextBlock x:Name="ReviewHeading" Text="{loc:Loc DbSyncReviewTitle}" FontSize="20" FontWeight="SemiBold" Focusable="True" KeyboardNavigation.IsTabStop="False" />
+                    <TextBlock x:Name="ReviewHeading" Text="{loc:Loc DbSyncReviewTitle}" Style="{StaticResource PageHeading}" />
                     <TextBlock Text="{loc:Loc DbSyncReviewHint}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </DockPanel>
-            <StackPanel Grid.Row="1" Margin="0,9,0,8">
-                <TextBlock Text="{Binding AppliedNotice}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
-                <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource TextMutedBrush}" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-            <Border Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Background="{DynamicResource SurfaceBrush}" CornerRadius="6" Padding="0,3,0,0">
+            <Grid Grid.Row="1" Margin="0,9,0,7">
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{Binding SelectionSummary}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource TextMutedBrush}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RefreshDifferencesButton" Style="{StaticResource CompactButton}" Command="{Binding CompareCommand}"
+                            ToolTip="{loc:Loc DbSyncPreview}" AutomationProperties.Name="{loc:Loc DbSyncPreview}" Width="30" Padding="5" Margin="8,0,0,0">
+                        <controls:IconView Kind="refresh-cw" Width="14" Height="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                    <Button x:Name="SelectAllButton" Content="{loc:Loc DbSyncSelectAll}" Style="{StaticResource CompactButton}" Command="{Binding SelectAllCommand}" Margin="8,0,0,0" />
+                    <Button x:Name="SelectNoneButton" Content="{loc:Loc DbSyncSelectNone}" Style="{StaticResource CompactButton}" Command="{Binding SelectNoneCommand}" Margin="5,0,0,0" />
+                </StackPanel>
+            </Grid>
+            <Border Grid.Row="2" Style="{StaticResource ListFrame}" Padding="0,3,0,0">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Border BorderBrush="{DynamicResource LineSoftBrush}" BorderThickness="0,0,0,1" Padding="12,6">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="5*" /><ColumnDefinition Width="106" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="{loc:Loc DbSyncTableHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
-                            <TextBlock Grid.Column="1" Text="{loc:Loc DbSyncChangeHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
-                            <TextBlock Grid.Column="2" Text="{loc:Loc DbSyncActionHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="5*" /><ColumnDefinition Width="100" /></Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Text="{loc:Loc DbSyncTableHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
+                            <TextBlock Grid.Column="2" Text="{loc:Loc DbSyncChangeHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
+                            <TextBlock Grid.Column="3" Text="{loc:Loc DbSyncActionHeading}" Style="{StaticResource FieldLabel}" Margin="0" />
                         </Grid>
                     </Border>
-                    <ListBox x:Name="DifferenceList" Grid.Row="1" ItemsSource="{Binding Differences}" ItemContainerStyle="{StaticResource DifferenceRow}"
-                             AutomationProperties.Name="{loc:Loc DbSyncChanges}" Background="{DynamicResource SurfaceBrush}" BorderThickness="0"
-                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid HorizontalAlignment="Stretch">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="5*" /><ColumnDefinition Width="106" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Table}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Description}" TextWrapping="Wrap" Margin="0,0,10,0" />
-                                    <TextBlock Grid.Column="2">
-                                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                            <Setter Property="Text" Value="{loc:Loc DbSyncReview}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                                            <Style.Triggers><DataTrigger Binding="{Binding Actionable}" Value="True">
-                                                <Setter Property="Text" Value="{loc:Loc DbSyncAction}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-                                            </DataTrigger></Style.Triggers>
-                                        </Style></TextBlock.Style>
-                                    </TextBlock>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
+                    <ListBox x:Name="DifferenceList" Grid.Row="1" ItemsSource="{Binding DifferenceItems}" Style="{StaticResource ChangeList}"
+                             PreviewKeyDown="OnDifferenceKeyDown" AutomationProperties.Name="{loc:Loc DbSyncChanges}">
+                        <ListBox.ItemTemplate><DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="5*" /><ColumnDefinition Width="100" /></Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Actionable}"
+                                          Visibility="{Binding Actionable, Converter={StaticResource VisibleWhen}}" Click="OnDifferenceCheckedClick"
+                                          AutomationProperties.Name="{Binding Description}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1" Text="{Binding Table}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
+                                <TextBlock Grid.Column="2" Text="{Binding Description}" TextWrapping="Wrap" Margin="0,0,10,0" />
+                                <TextBlock Grid.Column="3" TextWrapping="Wrap">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Text" Value="{loc:Loc DbSyncReview}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Actionable}" Value="True"><Setter Property="Text" Value="{loc:Loc DbSyncNotSelected}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsChecked}" Value="True"><Setter Property="Text" Value="{loc:Loc DbSyncAction}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style></TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </DataTemplate></ListBox.ItemTemplate>
                     </ListBox>
                 </Grid>
             </Border>
@@ -279,11 +313,53 @@
                     <DataTrigger Binding="{Binding Text, ElementName=DifferenceDetail}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                 </Style.Triggers></Style></StackPanel.Style>
                 <TextBlock Text="{loc:Loc DbSyncDetails}" Style="{StaticResource FieldLabel}" />
-                <TextBox x:Name="DifferenceDetail" AutomationProperties.Name="{loc:Loc DbSyncDetails}"
-                         Text="{Binding SelectedItem.Detail, ElementName=DifferenceList, Mode=OneWay, TargetNullValue='', FallbackValue=''}"
-                         IsReadOnly="True" AcceptsReturn="True" FontFamily="{DynamicResource MonoFont}" TextWrapping="Wrap" MinLines="2"
-                         MaxHeight="100" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
+                <TextBox x:Name="DifferenceDetail" Style="{StaticResource ReadOnlyDetail}" MaxHeight="100"
+                         Text="{Binding SelectedItem.Detail, ElementName=DifferenceList, Mode=OneWay, TargetNullValue='', FallbackValue=''}" />
             </StackPanel>
         </Grid>
+
+        <Grid Grid.Row="1" Margin="24,16,24,14" Visibility="{Binding IsPreviewing, Converter={StaticResource VisibleWhen}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Mode.Label}" FontWeight="SemiBold" Margin="12,3,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock x:Name="PreviewHeading" Text="{loc:Loc DbSyncExecutionPreviewTitle}" Style="{StaticResource PageHeading}" />
+            </DockPanel>
+            <StackPanel Grid.Row="1" Margin="0,6,0,12">
+                <TextBlock Text="{Binding SelectionSummary}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <Border Grid.Row="2" Style="{StaticResource ListFrame}">
+                <ListBox x:Name="PreviewList" ItemsSource="{Binding PreviewItems}" Style="{StaticResource ChangeList}"
+                         AutomationProperties.Name="{loc:Loc DbSyncExecutionPreviewTitle}">
+                    <ListBox.ItemTemplate><DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Table}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Description}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding Detail, Mode=OneWay}" Style="{StaticResource ReadOnlyDetail}" Margin="0,7,0,0" />
+                        </StackPanel>
+                    </DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding IsResult, Converter={StaticResource VisibleWhen}}">
+            <StackPanel Margin="24,18">
+                <TextBlock x:Name="ResultHeading" Text="{loc:Loc DbSyncResultTitle}" Style="{StaticResource PageHeading}" Margin="0,0,0,12" />
+                <Border Style="{StaticResource ListFrame}" Padding="18">
+                    <DockPanel>
+                        <controls:IconView DockPanel.Dock="Left" Kind="file-text" Width="22" Height="22" VerticalAlignment="Top"
+                                           Margin="0,0,12,0" Foreground="{DynamicResource AccentBrush}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding AppliedNotice}" Style="{StaticResource OptionalText}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <ProgressBar Grid.Row="1" Height="3" VerticalAlignment="Top" IsIndeterminate="True" IsHitTestVisible="False" Focusable="False"
+                     Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="{loc:Loc DbSyncTitle}"
+                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource SidebarBrush}" BorderThickness="0" />
     </Grid>
 </controls:HermodDialog>

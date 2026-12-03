@@ -8,6 +8,7 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
     private readonly Func<bool> _canChange;
     private CancellationTokenSource? _loading;
     private bool _disposed;
+    private bool _installingCatalog;
 
     internal DatabaseSyncSideViewModel(IDatabaseSyncService service, Action changed, Func<bool> canChange)
     {
@@ -53,7 +54,7 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ConnectionLabel));
             OnPropertyChanged(nameof(DatabaseLabel));
             _changed();
-            if (value is not null) _ = LoadAsync();
+            if (value is not null && !_installingCatalog) _ = LoadAsync();
         }
     }
 
@@ -69,7 +70,7 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Schemas));
             OnPropertyChanged(nameof(DatabaseLabel));
             _changed();
-            if (value is not null) _ = LoadAsync();
+            if (value is not null && !_installingCatalog) _ = LoadAsync();
         }
     }
 
@@ -90,6 +91,23 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
         Instances = choices;
         if (Instance is not null && !Instances.Contains(Instance)) Instance = null;
         OnPropertyChanged(nameof(Instances));
+    }
+
+    internal void InstallSelection(InstanceSummary instance, DatabaseSyncEndpoint endpoint, IReadOnlyList<string> databases, IReadOnlyList<string> schemas)
+    {
+        CancelLoad();
+        _installingCatalog = true;
+        try
+        {
+            Instance = instance;
+            Databases = databases;
+            OnPropertyChanged(nameof(Databases));
+            Database = endpoint.Database;
+            Schemas = schemas;
+            OnPropertyChanged(nameof(Schemas));
+            Schema = endpoint.Schema;
+        }
+        finally { _installingCatalog = false; }
     }
 
     internal string Describe()

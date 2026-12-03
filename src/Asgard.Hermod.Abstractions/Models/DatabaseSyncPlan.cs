@@ -9,6 +9,8 @@ public enum DatabaseSyncMode { Structure, Data, StructureAndData }
 /// <summary>单个表或字段的差异；描述使用当前界面语言。</summary>
 public sealed record DatabaseSyncDifference(string Table, string Description, bool Actionable)
 {
+    /// <summary>相同端点和比较模式内可识别同一操作的不透明标识，仅供界面恢复勾选状态。</summary>
+    public string ChangeKey { get; init; } = "";
     /// <summary>可供检查和复制的具体 DDL 或列定义，不包含行值。</summary>
     public string Detail { get; init; } = "";
 }

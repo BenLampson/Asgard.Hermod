@@ -205,14 +205,26 @@ the connection and database to read from. On the right, choose the connection an
 to update. Both databases can belong to the same MySQL instance. The arrow at the top
 shows the direction, and the swap button exchanges the two selections.
 
-Choose table structure, table data, or both. Comparison starts automatically when the
-selection is complete. Select **Next** to review the differences. Select an entry to
-inspect its SQL when available. **Back** lets you change the selection. **Sync to target**
-asks you to confirm the displayed target before writing.
+Choose **Options** to compare table structure, table data, or both, then select
+**Compare**. Each applicable difference has its own checkbox. Choose individual
+table creations, column additions or per-table data changes, or use **Clear
+selection** and check only the actions you want. Target-only and manual-review
+items are shown for reference.
+
+**Preview selected changes** lists only the checked actions, including their DDL
+or insert/update counts. **Back** lets you adjust the checkboxes. **Sync to
+target** asks you to confirm the selected count and endpoints. The result page
+reports the outcome. **Compare again** reads the current differences and leaves
+the remaining actions unchecked after an execution attempt.
+
+**Save profile** and **Load profile** on the connection page reuse the saved instance
+IDs, database names and compare options. Return to this page after checking items
+to save those choices too. Loading a profile checks that both connections and scopes
+are still available. Execution always requires a fresh comparison and confirmation.
 
 Structure comparison uses each visible base table's column definitions, ordered
 keys, indexes, constraints, table options and visible triggers. The automatic
-actions create ordinary InnoDB tables and append compatible trailing columns.
+actions create ordinary InnoDB tables and append selected compatible columns. If a column is skipped and appended later, its final position can differ from the source.
 Foreign keys, generated columns, partitioning and other complex definitions
 require manual review. Stored routines, events and views are outside this table
 comparison. If a table needs structural changes, apply those changes and compare

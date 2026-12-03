@@ -1,41 +1,46 @@
+using System.Diagnostics;
+
 namespace Asgard.Hermod.UI.ViewModels;
 
-/// <summary>同步窗口只提交用户刚刚确认的完整预览，切换选择立即撤销旧预览。</summary>
-internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
+/// <summary>对比、勾选与写入分属独立步骤；只有最后一次预览的勾选列表可获得执行授权。</summary>
+internal sealed partial class DatabaseSyncViewModel : ObservableObject, IDisposable
 {
+    private enum Step { Setup, Selection, Preview, Result }
+
     private readonly IDatabaseSyncService _service;
     private readonly Func<string, bool> _confirm;
     private IReadOnlyList<InstanceSummary> _instances;
     private CancellationTokenSource? _operation;
-    private (DatabaseSyncEndpoint Source, DatabaseSyncEndpoint Target, DatabaseSyncMode Mode)? _selection;
     private DatabaseSyncPlan? _plan;
+    private int[] _approvedIndices = [];
+    private HashSet<string>? _rememberedKeys;
+    private int _eligibleCount;
+    private int _selectedCount;
+    private bool _batchChecking;
     private bool _changingDirection;
     private bool _disposed;
+    private Step _step = Step.Setup;
 
     internal DatabaseSyncViewModel(IDatabaseSyncService service, Func<string, bool> confirm, string? sourceId = null)
     {
         _service = service;
         _confirm = confirm;
         _instances = service.GetInstances().ToArray();
-        bool CanChangeEndpoint() => !_changingDirection && !IsApplying;
+        bool CanChangeEndpoint() => IsSetup && CanChoose && !_changingDirection;
         Source = new(service, OnSelectionChanged, CanChangeEndpoint);
         Target = new(service, OnSelectionChanged, CanChangeEndpoint);
         Modes = [new(DatabaseSyncMode.Structure, Text.Get("DbSyncStructure")),
             new(DatabaseSyncMode.Data, Text.Get("DbSyncData")), new(DatabaseSyncMode.StructureAndData, Text.Get("DbSyncBoth"))];
         Mode = Modes[0];
-        NextCommand = new RelayCommand(_ =>
-        {
-            if (VerifyEndpointLabels()) SetReviewing(true);
-        }, _ => CanNavigateForward);
-        BackCommand = new RelayCommand(_ => SetReviewing(false), _ => IsReviewing && CanChoose);
-        SwapCommand = new RelayCommand(_ => Swap(), _ => CanNavigateForward);
-        CompareCommand = new RelayCommand(_ =>
-        {
-            AppliedNotice = "";
-            Refresh();
-        }, _ => !_disposed && IsReviewing && _selection.HasValue && !IsBusy);
-        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => !_disposed && IsReviewing && _plan?.CanApply == true && !IsBusy);
-        StopCommand = new RelayCommand(_ => Stop(), _ => IsBusy && _operation?.IsCancellationRequested == false);
+        CompareCommand = new RelayCommand(_ => StartCompare(), _ => !IsPreviewing && CanSaveOrCompare);
+        NextCommand = new RelayCommand(_ => Preview(), _ => CanCheck && _selectedCount > 0);
+        BackCommand = new RelayCommand(_ => Back(), _ => !IsSetup && !IsApplying && !_disposed);
+        SwapCommand = new RelayCommand(_ => Swap(), _ => CanSaveProfile);
+        SelectAllCommand = new RelayCommand(_ => CheckAll(true), _ => CanCheck && _selectedCount < _eligibleCount);
+        SelectNoneCommand = new RelayCommand(_ => CheckAll(false), _ => CanCheck && _selectedCount > 0);
+        ToggleOptionsCommand = new RelayCommand(_ => ShowOptions = !ShowOptions, _ => IsSetup && CanChoose);
+        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => IsPreviewing && CanChoose && _plan is not null && _approvedIndices.Length > 0);
+        StopCommand = new RelayCommand(_ => _operation?.Cancel(), _ => IsBusy && _operation?.IsCancellationRequested == false);
         Source.SetInstances(_instances);
         Target.SetInstances(_instances);
         Source.Instance = _instances.FirstOrDefault(item => item.Id == sourceId);
@@ -50,66 +55,69 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (!CanChoose || value is null || !Modes.Contains(value) || !SetProperty(ref field, value)) return;
-            // 构造期间命令尚未装配。
+            if (!IsSetup || !CanChoose || value is null || !Modes.Contains(value) || !SetProperty(ref field, value)) return;
             if (CompareCommand is not null) OnSelectionChanged();
         }
     } = null!;
 
+    public bool IsSetup => _step == Step.Setup;
+    public bool IsSelecting => _step == Step.Selection;
+    public bool IsPreviewing => _step == Step.Preview;
+    public bool IsResult => _step == Step.Result;
+    public bool ShowOptions { get; private set => SetProperty(ref field, value); }
     public bool IsBusy => _operation is not null;
     public bool IsApplying { get; private set => SetProperty(ref field, value); }
-    public bool CanChoose => !_disposed && !IsApplying;
-    public bool IsReviewing { get; private set => SetProperty(ref field, value); }
-    private bool CanNavigateForward => CanChoose && !_changingDirection && !IsReviewing && _selection.HasValue;
+    public bool CanChoose => !_disposed && !IsBusy && !IsApplying;
+    private bool HasPair => Source.Endpoint is { } source && Target.Endpoint is { } target && source != target;
+    private bool CanSaveOrCompare => CanChoose && !_changingDirection && HasPair;
+    public bool CanSaveProfile => IsSetup && CanSaveOrCompare;
+    private bool CanCheck => IsSelecting && CanChoose && _plan is not null;
     public string Status { get; private set => SetProperty(ref field, value); } = "";
     public string AppliedNotice { get; private set => SetProperty(ref field, value); } = "";
-    public IReadOnlyList<DatabaseSyncDifference> Differences => _plan?.Differences ?? [];
+    public IReadOnlyList<DatabaseSyncDifferenceItem> DifferenceItems { get; private set => SetProperty(ref field, value); } = [];
+    public IReadOnlyList<DatabaseSyncDifference> PreviewItems { get; private set => SetProperty(ref field, value); } = [];
+    public string SelectionSummary => _plan is null ? "" :
+        Text.Format("DbSyncSelectionSummary", DifferenceItems.Count, _eligibleCount, _selectedCount);
+    public RelayCommand CompareCommand { get; }
     public RelayCommand NextCommand { get; }
     public RelayCommand BackCommand { get; }
     public RelayCommand SwapCommand { get; }
-    public RelayCommand CompareCommand { get; }
-    public RelayCommand StopCommand { get; }
+    public RelayCommand SelectAllCommand { get; }
+    public RelayCommand SelectNoneCommand { get; }
+    public RelayCommand ToggleOptionsCommand { get; }
     public AsyncRelayCommand ApplyCommand { get; }
-
-    private void OnSelectionChanged()
-    {
-        if (_disposed || _changingDirection || IsApplying) return;
-        AppliedNotice = "";
-        Target.SetInstances(TargetChoices());
-        var source = Source.Endpoint;
-        var target = Target.Endpoint;
-        if (source is not null && target is not null && source != target)
-        {
-            var next = (source, target, Mode.Value);
-            if (_selection == next) return;
-            _selection = next;
-            IsReviewing = false;
-            Refresh();
-            return;
-        }
-        _selection = null;
-        IsReviewing = false;
-        CancelPreview();
-        Status = source is not null && source == target ? Text.Get("DbSyncSameEndpoint") : "";
-        NotifyCommands();
-    }
+    public RelayCommand StopCommand { get; }
 
     private IReadOnlyList<InstanceSummary> TargetChoices() => Source.Instance is { } source
         ? _instances.Where(item => item.TypeId == source.TypeId).ToArray() : _instances;
 
-    private void SetReviewing(bool reviewing)
+    private void OnSelectionChanged()
     {
-        IsReviewing = reviewing;
+        if (_disposed || _changingDirection || _installingProfile || !IsSetup) return;
+        Target.SetInstances(TargetChoices());
+        _rememberedKeys = null;
+        ClearPlan();
+        AppliedNotice = "";
+        Status = Source.Endpoint is { } source && source == Target.Endpoint ? Text.Get("DbSyncSameEndpoint") : "";
+        NotifyCommands();
+    }
+
+    private void SetStep(Step step)
+    {
+        if (_step == step) return;
+        _step = step;
+        OnPropertyChanged(nameof(IsSetup));
+        OnPropertyChanged(nameof(IsSelecting));
+        OnPropertyChanged(nameof(IsPreviewing));
+        OnPropertyChanged(nameof(IsResult));
         NotifyCommands();
     }
 
     private void Swap()
     {
-        // 连同已加载目录交换两侧；重新绑定 WPF 选择器期间忽略其暂时发回的空值。
         _changingDirection = true;
         try
         {
-            CancelPreview();
             (Source, Target) = (Target, Source);
             Source.SetInstances(_instances);
             Target.SetInstances(TargetChoices());
@@ -120,14 +128,20 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         OnSelectionChanged();
     }
 
-    private void Refresh()
+    private void StartCompare()
     {
-        if (_disposed || IsApplying || _selection is not { } choice) return;
-        CancelPreview();
-        _ = CompareAsync(choice.Source, choice.Target, choice.Mode);
+        if (!VerifyEndpointLabels() || Source.Endpoint is not { } source || Target.Endpoint is not { } target) return;
+        // 刷新时沿用同一范围内的已勾选对象。新出现的差异及执行后的剩余差异需要重新勾选。
+        RememberSelection();
+        var checkedKeys = _rememberedKeys;
+        ClearPlan();
+        AppliedNotice = "";
+        ShowOptions = false;
+        SetStep(Step.Selection);
+        _ = CompareAsync(source, target, checkedKeys);
     }
 
-    private async Task CompareAsync(DatabaseSyncEndpoint source, DatabaseSyncEndpoint target, DatabaseSyncMode mode)
+    private async Task CompareAsync(DatabaseSyncEndpoint source, DatabaseSyncEndpoint target, HashSet<string>? checkedKeys)
     {
         using var operation = new CancellationTokenSource();
         _operation = operation;
@@ -135,12 +149,14 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         NotifyCommands();
         try
         {
-            var plan = await _service.CompareAsync(source, target, mode, operation.Token);
+            var plan = await _service.CompareAsync(source, target, Mode.Value, operation.Token);
             if (operation.IsCancellationRequested || !VerifyEndpointLabels()) return;
             _plan = plan;
-            Status = plan.Differences.Count == 0 ? Text.Get("DbSyncNoChanges")
-                : Text.Format("DbSyncSummary", plan.Differences.Count, plan.Differences.Count(item => item.Actionable));
-            OnPropertyChanged(nameof(Differences));
+            DifferenceItems = plan.Differences.Select((d, i) => new DatabaseSyncDifferenceItem(i, d,
+                checkedKeys is null || checkedKeys.Contains(d.ChangeKey), () => CanCheck, CheckChanged)).ToArray();
+            _eligibleCount = DifferenceItems.Count(item => item.Actionable);
+            Status = DifferenceItems.Count == 0 ? Text.Get("DbSyncNoChanges") : "";
+            CheckChanged();
         }
         catch (Exception error)
         {
@@ -150,29 +166,80 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         {
             if (ReferenceEquals(_operation, operation))
             {
+                if (operation.IsCancellationRequested) Status = Text.Get("DbSyncCanceled");
                 _operation = null;
                 NotifyCommands();
             }
         }
     }
 
+    private void CheckAll(bool value)
+    {
+        _batchChecking = true;
+        try { foreach (var item in DifferenceItems) item.IsChecked = value; }
+        finally { _batchChecking = false; }
+        CheckChanged();
+    }
+
+    private void CheckChanged()
+    {
+        if (_batchChecking) return;
+        _selectedCount = DifferenceItems.Count(item => item.IsChecked);
+        OnPropertyChanged(nameof(SelectionSummary));
+        NotifyCommands();
+    }
+
+    private void Preview()
+    {
+        var selected = DifferenceItems.Where(item => item.IsChecked).ToArray();
+        _approvedIndices = selected.Select(item => item.Index).ToArray();
+        PreviewItems = selected.Select(item => item.Difference).ToArray();
+        SetStep(Step.Preview);
+    }
+
+    private void RememberSelection()
+    {
+        if (IsResult) _rememberedKeys = [];
+        else if (IsSelecting && _plan is not null)
+            _rememberedKeys = DifferenceItems.Where(i => i.IsChecked && i.Difference.ChangeKey.Length > 0)
+                .Select(i => i.Difference.ChangeKey).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private void Back()
+    {
+        if (IsPreviewing)
+        {
+            _approvedIndices = [];
+            PreviewItems = [];
+            SetStep(Step.Selection);
+            return;
+        }
+        RememberSelection();
+        _operation?.Cancel();
+        _operation = null;
+        ClearPlan();
+        Status = AppliedNotice = "";
+        SetStep(Step.Setup);
+    }
+
     private async Task ApplyAsync()
     {
-        if (_disposed || !IsReviewing || IsBusy || _plan is not { CanApply: true } plan) return;
-        var prompt = Text.Format("DbSyncConfirm", Source.Describe(), Target.Describe());
-        if (!_confirm(prompt) || _disposed || !IsReviewing || !ReferenceEquals(_plan, plan) || !VerifyEndpointLabels()) return;
-        ClearPlan();
+        if (!IsPreviewing || !CanChoose || _plan is not { } plan || _approvedIndices.Length == 0) return;
+        var indices = _approvedIndices;
+        var prompt = Text.Format("DbSyncConfirmSelected", indices.Length, Source.Describe(), Target.Describe());
+        if (!_confirm(prompt) || _disposed || !IsPreviewing || !ReferenceEquals(_approvedIndices, indices) || !VerifyEndpointLabels()) return;
         using var operation = new CancellationTokenSource();
         _operation = operation;
         IsApplying = true;
         AppliedNotice = "";
         Status = Text.Get("DbSyncApplying");
-        NotifyCommands();
-        bool applied = false;
+        SetStep(Step.Result);
+        var started = Stopwatch.GetTimestamp();
         try
         {
-            await _service.ApplyAsync(plan, operation.Token);
-            applied = true;
+            await _service.ApplyAsync(plan, indices, operation.Token);
+            AppliedNotice = Text.Get("DbSyncSuccess");
+            Status = Text.Format("DbSyncCompletedSelected", indices.Length, Target.Describe(), Stopwatch.GetElapsedTime(started).TotalSeconds);
         }
         catch (Exception error)
         {
@@ -183,16 +250,13 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         {
             _operation = null;
             IsApplying = false;
+            _approvedIndices = [];
+            _plan = null;
             NotifyCommands();
-        }
-        if (applied && !_disposed)
-        {
-            AppliedNotice = Text.Get("DbSyncAfterApply");
-            Refresh();
         }
     }
 
-    // 云同步可能在窗口打开后更新实例，确认使用的名称和地址必须仍和选择器中的快照一致。
+    // 云同步可能在弹窗期间更新本地实例，旧地址对应的选择及批准不能用于新地址。
     private bool VerifyEndpointLabels()
     {
         try
@@ -202,6 +266,7 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
                 && item.TypeId == shown.TypeId && item.ProviderId == shown.ProviderId
                 && item.Name == shown.Name && item.ConnectionAddress == shown.ConnectionAddress);
             if (Current(Source.Instance) && Current(Target.Instance)) return true;
+            BackToSetup();
             _instances = latest.ToArray();
             Source.Instance = null;
             Target.Instance = null;
@@ -211,58 +276,54 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception error)
         {
-            ClearPlan();
+            BackToSetup();
             Status = Text.Error(error);
         }
         NotifyCommands();
         return false;
     }
 
-    private void Stop()
-    {
-        if (IsApplying)
-        {
-            _operation?.Cancel();
-            StopCommand.NotifyCanExecuteChanged();
-            return;
-        }
-        CancelPreview();
-        Status = Text.Get("DbSyncCanceled");
-        NotifyCommands();
-    }
-
-    private void CancelPreview()
+    private void BackToSetup()
     {
         _operation?.Cancel();
         _operation = null;
         ClearPlan();
+        SetStep(Step.Setup);
     }
 
     private void ClearPlan()
     {
         _plan = null;
-        OnPropertyChanged(nameof(Differences));
+        _approvedIndices = [];
+        DifferenceItems = [];
+        PreviewItems = [];
+        _eligibleCount = _selectedCount = 0;
+        OnPropertyChanged(nameof(SelectionSummary));
     }
 
     private void NotifyCommands()
     {
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(CanChoose));
+        OnPropertyChanged(nameof(CanSaveProfile));
         NextCommand.NotifyCanExecuteChanged();
         BackCommand.NotifyCanExecuteChanged();
         SwapCommand.NotifyCanExecuteChanged();
         CompareCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+        SelectNoneCommand.NotifyCanExecuteChanged();
+        ToggleOptionsCommand.NotifyCanExecuteChanged();
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _operation?.Cancel();
         Source.Dispose();
         Target.Dispose();
-        CancelPreview();
-        NotifyCommands();
+        ClearPlan();
     }
 
     internal sealed record ModeOption(DatabaseSyncMode Value, string Label);

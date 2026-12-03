@@ -30,18 +30,32 @@ public sealed class DatabaseSyncService(IInstanceConfigurationService configurat
 
     /// <inheritdoc/>
     public Task<DatabaseSyncPlan> CompareAsync(DatabaseSyncEndpoint source, DatabaseSyncEndpoint target,
-        DatabaseSyncMode mode, CancellationToken token) => RunAsync(source, target, mode, null, token);
+        DatabaseSyncMode mode, CancellationToken token) => RunAsync(source, target, mode, null, null, token);
 
     /// <inheritdoc/>
     public async Task ApplyAsync(DatabaseSyncPlan plan, CancellationToken token)
     {
+        var approved = Consume(plan);
+        await RunAsync(plan.Source, plan.Target, plan.Mode, approved, null, token).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task ApplyAsync(DatabaseSyncPlan plan, IReadOnlyList<int> selectedIndices, CancellationToken token)
+    {
+        var approved = Consume(plan);
+        var selected = approved.Comparison.SelectActions(selectedIndices);
+        await RunAsync(plan.Source, plan.Target, plan.Mode, approved, selected, token).ConfigureAwait(false);
+    }
+
+    private ReviewedPlan Consume(DatabaseSyncPlan plan)
+    {
         if (plan is not ReviewedPlan approved || !plan.CanApply || !approved.TryConsume(this))
             throw Text.Exception("DbSyncStale");
-        await RunAsync(plan.Source, plan.Target, plan.Mode, approved, token).ConfigureAwait(false);
+        return approved;
     }
 
     private async Task<DatabaseSyncPlan> RunAsync(DatabaseSyncEndpoint source, DatabaseSyncEndpoint target,
-        DatabaseSyncMode mode, ReviewedPlan? approved, CancellationToken token)
+        DatabaseSyncMode mode, ReviewedPlan? approved, IReadOnlyList<DatabaseSyncComparison.Change>? selected, CancellationToken token)
     {
         if (source == target) throw Text.Exception("DbSyncSameEndpoint");
         if (!Enum.IsDefined(mode) || !Valid(source) || !Valid(target)) throw Text.Exception("DbSyncSelectionInvalid");
@@ -57,17 +71,22 @@ public sealed class DatabaseSyncService(IInstanceConfigurationService configurat
         if (approved is not null && approved.ConfigurationStamp != configurationStamp) throw Text.Exception("DbSyncStale");
         await using var left = await provider.OpenAsync(leftOptions, source.Database, token).ConfigureAwait(false);
         await using var right = await provider.OpenAsync(rightOptions, target.Database, token).ConfigureAwait(false);
-        var current = await DatabaseSyncComparison.ReadAsync(provider, left, source.Schema, right, target.Schema, mode, token).ConfigureAwait(false);
+        var current = await DatabaseSyncComparison.ReadAsync(provider, left, source.Schema, right, target.Schema, mode, selected, token).ConfigureAwait(false);
         if (approved is null) return new ReviewedPlan(this, source, target, mode, current, configurationStamp);
 
-        if (!approved.Comparison.Schema.SequenceEqual(current.Schema) || !approved.Comparison.Rows.SequenceEqual(current.Rows))
-            throw Text.Exception("DbSyncStale");
+        var freshActions = current.AllActions();
+        var requested = selected ?? approved.Comparison.AllActions();
+        // 局部执行只核对原先选择的身份、SQL 和指纹；重新比较后的列表位置可能已经改变。
+        bool valid = selected is null ? requested.SequenceEqual(freshActions) : requested.All(freshActions.ToHashSet().Contains);
+        if (!valid) throw Text.Exception("DbSyncStale");
 
+        var schemaBatches = current.SchemaBatches(requested.OfType<DatabaseSyncComparison.SchemaChange>());
+        var rows = requested.OfType<DatabaseSyncComparison.RowChange>().ToArray();
         // DDL 在 MySQL 中隐式提交。写入失败或被取消后由新的预览核实已生效的操作，绝不自动重放。
-        if (current.Schema.Count > 0)
-            await right.ApplySchemaAsync(target.Schema, current.SchemaBatches(), token).ConfigureAwait(false);
-        if (current.Rows.Count > 0)
-            await ApplyRowsAsync(provider, left, source.Schema, right, target.Schema, current.Rows, token).ConfigureAwait(false);
+        if (schemaBatches.Length > 0)
+            await right.ApplySchemaAsync(target.Schema, schemaBatches, token).ConfigureAwait(false);
+        if (rows.Length > 0)
+            await ApplyRowsAsync(provider, left, source.Schema, right, target.Schema, rows, token).ConfigureAwait(false);
         return approved;
     }
 
@@ -83,12 +102,12 @@ public sealed class DatabaseSyncService(IInstanceConfigurationService configurat
         foreach (var change in changes)
         {
             if (!tables.TryGetValue(change.Table, out var table) || !sourceTables.TryGetValue(change.Table, out var left)
-                || DatabaseSyncComparison.Stamp(table) != change.TableStamp || DatabaseSyncComparison.Stamp(left) != change.TableStamp)
+                || DatabaseSyncComparison.Stamp(table) != change.TargetStamp || DatabaseSyncComparison.Stamp(left) != change.SourceStamp)
                 throw Text.Exception("DbSyncStale");
 
-            var delta = await DatabaseSyncRows.CompareAsync(provider, table, source, sourceSchema, target, targetSchema, transaction, token).ConfigureAwait(false);
+            var delta = await DatabaseSyncRows.CompareAsync(provider, left, source, sourceSchema, target, targetSchema, transaction, token).ConfigureAwait(false);
             if (delta is null || delta.Fingerprint != change.Fingerprint) throw Text.Exception("DbSyncStale");
-            await DatabaseSyncRows.WriteAsync(provider, table, target, targetSchema, transaction, delta, token).ConfigureAwait(false);
+            await DatabaseSyncRows.WriteAsync(provider, left, target, targetSchema, transaction, delta, token).ConfigureAwait(false);
         }
         await transaction.CommitAsync(token).ConfigureAwait(false);
     }

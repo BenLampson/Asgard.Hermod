@@ -181,6 +181,83 @@ public sealed class PostgreSqlSyncTests
         }
     }
 
+    [Fact(Skip = "Set HERMOD_POSTGRESQL_TEST_PORT for selected DDL and row synchronization.", SkipUnless = nameof(Enabled))]
+    public async Task SelectedColumnsTablesAndRowGroupsApplyIndependently()
+    {
+        string suffix = Guid.NewGuid().ToString("N");
+        string source = "sel_from_" + suffix, target = "sel_to_" + suffix;
+        var options = Options();
+        var provider = new PostgreSqlSyncProvider(new PostgreSqlSessionFactory(new NoSsh()));
+        var service = new DatabaseSyncService(new Configurations(options), [provider]);
+        DatabaseSyncEndpoint left = new("local", "postgres", source), right = new("local", "postgres", target);
+        Task<DatabaseSyncPlan> Preview() => service.CompareAsync(left, right, DatabaseSyncMode.StructureAndData, Token);
+        await using var admin = await provider.OpenAsync(options, "postgres", Token);
+        async Task Execute(string sql)
+        {
+            await using var command = admin.Connection.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(Token);
+        }
+        async Task<string?> Scalar(string sql)
+        {
+            await using var command = admin.Connection.CreateCommand();
+            command.CommandText = sql;
+            return (string?)await command.ExecuteScalarAsync(Token);
+        }
+        try
+        {
+            await Execute($"""
+                CREATE SCHEMA "{source}";
+                CREATE SCHEMA "{target}";
+                CREATE TABLE "{source}".fields(id integer PRIMARY KEY, first_value integer, second_value text);
+                CREATE TABLE "{target}".fields(id integer PRIMARY KEY);
+                INSERT INTO "{source}".fields VALUES (11,17,'later column');
+                CREATE TABLE "{source}".new_table(id integer PRIMARY KEY);
+                CREATE TABLE "{source}".skipped_table(id integer PRIMARY KEY);
+                CREATE TABLE "{source}".delta(id integer PRIMARY KEY, note text);
+                CREATE TABLE "{target}".delta(id integer PRIMARY KEY, note text);
+                CREATE TABLE "{source}".kept(id integer PRIMARY KEY, note text);
+                CREATE TABLE "{target}".kept(id integer PRIMARY KEY, note text);
+                INSERT INTO "{source}".delta VALUES (1,'copy me');
+                INSERT INTO "{source}".kept VALUES (1,'skip me');
+                INSERT INTO "{target}".kept VALUES (1,'target value')
+                """);
+            var plan = await Preview();
+            int[] selected = plan.Differences.Select((difference, index) => (difference, index))
+                .Where(pair => pair.difference.Actionable && (pair.difference.Table is "new_table" or "delta"
+                    || pair.difference.Table == "fields" && pair.difference.Detail.Contains("\"second_value\"", StringComparison.Ordinal)))
+                .Select(pair => pair.index).ToArray();
+            Assert.Equal(3, selected.Length);
+            await Execute($"UPDATE \"{source}\".kept SET note='unrelated newer value'");
+            await service.ApplyAsync(plan, selected, Token);
+            var targetTables = await admin.ReadTablesAsync(target, null, Token);
+            Assert.Contains(targetTables, table => table.Name == "new_table");
+            Assert.DoesNotContain(targetTables, table => table.Name == "skipped_table");
+            Assert.Equal(["id", "second_value"], Assert.Single(targetTables, t => t.Name == "fields").Columns.Select(c => c.Name));
+            Assert.Equal("copy me", await Scalar($"SELECT note FROM \"{target}\".delta WHERE id=1"));
+            Assert.Equal("target value", await Scalar($"SELECT note FROM \"{target}\".kept WHERE id=1"));
+
+            // 上次只选了后一个字段，前一个字段应继续可单独追加。两端列顺序不同仍按列名传送行。
+            var missingColumn = await Preview();
+            int field = Assert.Single(Enumerable.Range(0, missingColumn.Differences.Count), i =>
+                missingColumn.Differences[i].Table == "fields" && missingColumn.Differences[i].Actionable);
+            await service.ApplyAsync(missingColumn, [field], Token);
+            var rows = await Preview();
+            int rowGroup = Assert.Single(Enumerable.Range(0, rows.Differences.Count), i =>
+                rows.Differences[i].Table == "fields" && rows.Differences[i].Actionable);
+            Assert.Contains(rows.Differences, difference => difference.Table == "fields" && !difference.Actionable);
+            await service.ApplyAsync(rows, [rowGroup], Token);
+            Assert.Equal("later column", await Scalar($"SELECT second_value FROM \"{target}\".fields WHERE first_value=17 AND id=11"));
+            Assert.DoesNotContain((await Preview()).Differences, difference => difference.Table == "fields" && difference.Actionable);
+        }
+        finally
+        {
+            await using var cleanup = admin.Connection.CreateCommand();
+            cleanup.CommandText = $"DROP SCHEMA IF EXISTS \"{source}\" CASCADE; DROP SCHEMA IF EXISTS \"{target}\" CASCADE";
+            await cleanup.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+    }
+
     private static InstanceConnectionOptions Options() => new()
     {
         TypeId = PostgreSqlIds.Type,

@@ -6259,16 +6259,13 @@ SQL：
   <data name="DbSyncComparing" xml:space="preserve"><value>正在对比源端和目标端…</value></data>
   <data name="DbSyncApplying" xml:space="preserve"><value>正在将预览中的变更应用到目标端…</value></data>
   <data name="DbSyncNoChanges" xml:space="preserve"><value>对比完成，两端未发现差异。</value></data>
-  <data name="DbSyncSummary" xml:space="preserve"><value>共 {0} 项差异，其中 {1} 项可写入目标库。</value></data>
   <data name="DbSyncDetails" xml:space="preserve"><value>详情</value></data>
   <data name="DbSyncColumnDefinitions" xml:space="preserve"><value>源端：{0}&#xA;目标端：{1}</value></data>
   <data name="DbSyncCanceled" xml:space="preserve"><value>已取消对比。</value></data>
   <data name="DbSyncWriteInterrupted" xml:space="preserve"><value>写入已中断。请重新对比，检查目标端的实际状态。</value></data>
-  <data name="DbSyncConfirm" xml:space="preserve"><value>确定将 {0} 的这些变更写入 {1} 吗？</value></data>
   <data name="DbSyncScopeFormat" xml:space="preserve"><value>{0}（{1}） / {2} / {3}</value></data>
   <data name="DbSyncDatabaseScopeFormat" xml:space="preserve"><value>{0}（{1}） / {2}</value></data>
   <data name="DbSyncWriteFailed" xml:space="preserve"><value>同步未完成。请重新对比目标端，再决定是否继续应用变更。</value></data>
-  <data name="DbSyncAfterApply" xml:space="preserve"><value>变更已应用，以下为重新对比后的结果。</value></data>
   <data name="DbSyncStructure" xml:space="preserve"><value>表结构</value></data>
   <data name="DbSyncData" xml:space="preserve"><value>表数据</value></data>
   <data name="DbSyncChooseConnection" xml:space="preserve"><value>选择连接</value></data>
@@ -6279,7 +6276,30 @@ SQL：
   <data name="DbSyncChangeHeading" xml:space="preserve"><value>差异内容</value></data>
   <data name="DbSyncActionHeading" xml:space="preserve"><value>处理方式</value></data>
   <data name="DbSyncSelectTitle" xml:space="preserve"><value>选择数据库</value></data>
-  <data name="DbSyncReviewTitle" xml:space="preserve"><value>查看差异</value></data>
+  <data name="DbSyncReviewTitle" xml:space="preserve"><value>选择要同步的变更</value></data>
   <data name="DbSyncSelectHint" xml:space="preserve"><value>从左侧数据库读取，确认后写入右侧数据库。</value></data>
-  <data name="DbSyncReviewHint" xml:space="preserve"><value>选择差异可查看详情。确认后，可执行的变更将写入目标库。</value></data>
+  <data name="DbSyncReviewHint" xml:space="preserve"><value>勾选需要同步的变更。选中一行可查看详情。</value></data>
+  <data name="DbSyncChangesInvalid" xml:space="preserve"><value>请从本次比较中勾选至少一项可执行的变更。</value></data>
+  <data name="DbSyncSaveProfile" xml:space="preserve"><value>保存配置文件</value></data>
+  <data name="DbSyncLoadProfile" xml:space="preserve"><value>加载配置文件</value></data>
+  <data name="DbSyncOptions" xml:space="preserve"><value>选项</value></data>
+  <data name="DbSyncCompare" xml:space="preserve"><value>比较</value></data>
+  <data name="DbSyncSelectAll" xml:space="preserve"><value>全选</value></data>
+  <data name="DbSyncSelectNone" xml:space="preserve"><value>全不选</value></data>
+  <data name="DbSyncPreviewSelected" xml:space="preserve"><value>预览所选变更</value></data>
+  <data name="DbSyncExecutionPreviewTitle" xml:space="preserve"><value>执行预览</value></data>
+  <data name="DbSyncResultTitle" xml:space="preserve"><value>执行结果</value></data>
+  <data name="DbSyncNotSelected" xml:space="preserve"><value>跳过</value></data>
+  <data name="DbSyncSelectionSummary" xml:space="preserve"><value>共 {0} 项差异，{1} 项可同步，已勾选 {2} 项。</value></data>
+  <data name="DbSyncConfirmSelected" xml:space="preserve"><value>将所选的 {0} 项变更从 {1} 同步到 {2}？</value></data>
+  <data name="DbSyncSuccess" xml:space="preserve"><value>同步完成</value></data>
+  <data name="DbSyncCompletedSelected" xml:space="preserve"><value>已将所选的 {0} 项变更写入 {1}，耗时 {2:N1} 秒。</value></data>
+  <data name="DbSyncProfileFilter" xml:space="preserve"><value>Hermod 同步配置文件 (*.hermod-sync.json)|*.hermod-sync.json</value></data>
+  <data name="DbSyncProfileInvalid" xml:space="preserve"><value>同步配置文件无效，或版本不受支持。</value></data>
+  <data name="DbSyncProfileMissing" xml:space="preserve"><value>配置文件中的连接、数据库或架构不可用。请核对已保存的连接。</value></data>
+  <data name="DbSyncProfileSaved" xml:space="preserve"><value>同步配置文件已保存。</value></data>
+  <data name="DbSyncProfileLoaded" xml:space="preserve"><value>已加载配置。点击“比较”可查看当前差异。</value></data>
+  <data name="DbSyncProfileLoading" xml:space="preserve"><value>正在加载配置并核对数据库…</value></data>
+  <data name="DbSyncAppendOrder" xml:space="preserve"><value>缺少的列将追加到目标表末尾，列顺序会与源表不同。</value></data>
+  <data name="DbSyncProfileTooLarge" xml:space="preserve"><value>当前选择超过了配置文件的 4 MiB 大小上限。</value></data>
 </root>
