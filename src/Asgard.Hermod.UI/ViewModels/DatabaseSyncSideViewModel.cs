@@ -5,13 +5,15 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
 {
     private readonly IDatabaseSyncService _service;
     private readonly Action _changed;
+    private readonly Func<bool> _canChange;
     private CancellationTokenSource? _loading;
     private bool _disposed;
 
-    internal DatabaseSyncSideViewModel(IDatabaseSyncService service, Action changed)
+    internal DatabaseSyncSideViewModel(IDatabaseSyncService service, Action changed, Func<bool> canChange)
     {
         _service = service;
         _changed = changed;
+        _canChange = canChange;
         ReloadCommand = new AsyncRelayCommand(_ => LoadAsync());
     }
 
@@ -22,6 +24,16 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
     public bool ShowRetry { get; private set => SetProperty(ref field, value); }
     public string Status { get; private set => SetProperty(ref field, value); } = "";
     public bool ShowSchemas => Instance?.TypeId == "postgresql";
+    public string EngineName => Instance?.TypeId switch
+    {
+        "postgresql" => Text.Get("DatabaseEnginePostgreSql"),
+        "mysql" => Text.Get("DatabaseEngineMySql"),
+        _ => ""
+    };
+    public string ConnectionAddress => Instance?.ConnectionAddress ?? "";
+    public string ConnectionLabel => Instance?.Name is { Length: > 0 } name ? name : Text.Get("DbSyncChooseConnection");
+    public string DatabaseLabel => Database is not { } database ? Text.Get("DbSyncChooseDatabase")
+        : ShowSchemas && Schema is { } schema ? Text.Format("DbSyncDatabaseSchema", database, schema) : database;
     internal DatabaseSyncEndpoint? Endpoint => Instance is { } instance && Database is { } database && Schema is { } schema
         ? new(instance.Id, database, schema) : null;
 
@@ -30,12 +42,16 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (_disposed || (value is not null && !Instances.Contains(value)) || !SetProperty(ref field, value)) return;
+            if (_disposed || !_canChange() || (value is not null && !Instances.Contains(value)) || !SetProperty(ref field, value)) return;
             CancelLoad();
             Databases = [];
             Database = null;
             OnPropertyChanged(nameof(Databases));
             OnPropertyChanged(nameof(ShowSchemas));
+            OnPropertyChanged(nameof(EngineName));
+            OnPropertyChanged(nameof(ConnectionAddress));
+            OnPropertyChanged(nameof(ConnectionLabel));
+            OnPropertyChanged(nameof(DatabaseLabel));
             _changed();
             if (value is not null) _ = LoadAsync();
         }
@@ -46,11 +62,12 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (_disposed || (value is not null && !Databases.Contains(value)) || !SetProperty(ref field, value)) return;
+            if (_disposed || !_canChange() || (value is not null && !Databases.Contains(value)) || !SetProperty(ref field, value)) return;
             CancelLoad();
             Schemas = [];
             Schema = null;
             OnPropertyChanged(nameof(Schemas));
+            OnPropertyChanged(nameof(DatabaseLabel));
             _changed();
             if (value is not null) _ = LoadAsync();
         }
@@ -61,7 +78,8 @@ internal sealed class DatabaseSyncSideViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (_disposed || (value is not null && !Schemas.Contains(value)) || !SetProperty(ref field, value)) return;
+            if (_disposed || !_canChange() || (value is not null && !Schemas.Contains(value)) || !SetProperty(ref field, value)) return;
+            OnPropertyChanged(nameof(DatabaseLabel));
             _changed();
         }
     }

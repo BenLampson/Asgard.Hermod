@@ -76,10 +76,15 @@ through the active query session. API keys are held only in process memory.
 
 ## Compare and sync databases
 
-Open **Database → Compare and sync databases**. Select a source and target PostgreSQL
-instance, database and schema. Both sides can belong to the same instance. The
-preview compares tables by their original names and shows which changes can be
-applied to the target.
+Open **Database → Compare and sync databases**. Choose the source connection, database
+and schema on the left and the target on the right. Both sides can belong to the same
+PostgreSQL instance. The arrow at the top shows the chosen direction. Use the swap
+button to reverse it.
+
+Choose table structure, table data, or both. Comparison starts automatically when both
+schemas are selected. Select **Next** to see the differences by table and inspect the
+SQL for supported changes. **Back** preserves your selections. **Sync to target** asks
+you to confirm the target before writing.
 
 Structure sync creates ordinary heap tables with supported built-in column types,
 primary keys and unique constraints. It can reproduce identity definitions and

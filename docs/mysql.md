@@ -200,11 +200,15 @@ Closing, refreshing or requerying confirms save/discard/cancel for pending edits
 
 ## Comparing and synchronizing databases
 
-Open **Compare and sync databases** from the database instance list. Choose a source and a
-target from your saved MySQL connections. Two different databases on the same
-instance are also eligible. The MySQL schema picker uses the selected database.
-Choose structure, data, or both to preview the differences. Confirming the plan
-writes to the displayed target. Run the comparison again to verify the result.
+Open **Compare and sync databases** from the database instance list. On the left, choose
+the connection and database to read from. On the right, choose the connection and database
+to update. Both databases can belong to the same MySQL instance. The arrow at the top
+shows the direction, and the swap button exchanges the two selections.
+
+Choose table structure, table data, or both. Comparison starts automatically when the
+selection is complete. Select **Next** to review the differences. Select an entry to
+inspect its SQL when available. **Back** lets you change the selection. **Sync to target**
+asks you to confirm the displayed target before writing.
 
 Structure comparison uses each visible base table's column definitions, ordered
 keys, indexes, constraints, table options and visible triggers. The automatic

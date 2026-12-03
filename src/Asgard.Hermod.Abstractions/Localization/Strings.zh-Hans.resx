@@ -6242,32 +6242,44 @@ SQL：
   <data name="DbSyncRowCounts" xml:space="preserve"><value>将在目标端插入 {0} 行、更新 {1} 行。</value></data>
   <data name="DbSyncRowsRetained" xml:space="preserve"><value>目标端独有的 {0} 行将保留。</value></data>
   <data name="DbSyncTitle" xml:space="preserve"><value>数据库对比与同步</value></data>
-  <data name="DbSyncSource" xml:space="preserve"><value>源端</value></data>
-  <data name="DbSyncTarget" xml:space="preserve"><value>目标端</value></data>
-  <data name="DbSyncMode" xml:space="preserve"><value>对比范围</value></data>
+  <data name="DbSyncSource" xml:space="preserve"><value>来源库</value></data>
+  <data name="DbSyncTarget" xml:space="preserve"><value>目标库</value></data>
+  <data name="DbSyncMode" xml:space="preserve"><value>同步内容</value></data>
   <data name="DbSyncBoth" xml:space="preserve"><value>结构和数据</value></data>
   <data name="DbSyncChanges" xml:space="preserve"><value>差异</value></data>
-  <data name="DbSyncAction" xml:space="preserve"><value>将应用</value></data>
-  <data name="DbSyncReview" xml:space="preserve"><value>仅供查看</value></data>
+  <data name="DbSyncAction" xml:space="preserve"><value>写入目标库</value></data>
+  <data name="DbSyncReview" xml:space="preserve"><value>保留现状</value></data>
   <data name="DbSyncPreview" xml:space="preserve"><value>重新对比</value></data>
-  <data name="DbSyncApply" xml:space="preserve"><value>应用变更</value></data>
-  <data name="DbSyncHint" xml:space="preserve"><value>选择源端和目标端即可预览差异。同步可以添加表和列，插入或更新行。仅目标端存在的项目会保留。</value></data>
+  <data name="DbSyncApply" xml:space="preserve"><value>同步到目标库</value></data>
   <data name="DbSyncNoneAvailable" xml:space="preserve"><value>请先保存一个 MySQL 或 PostgreSQL 连接，再开始对比数据库。</value></data>
-  <data name="DbSyncSameEndpoint" xml:space="preserve"><value>请选择其他目标数据库或模式。</value></data>
+  <data name="DbSyncSameEndpoint" xml:space="preserve"><value>来源库和目标库相同，请选择另一个数据库或架构。</value></data>
   <data name="DbSyncNoDatabases" xml:space="preserve"><value>此连接没有可选的数据库。</value></data>
   <data name="DbSyncNoSchemas" xml:space="preserve"><value>此数据库没有可选的模式。</value></data>
   <data name="DbSyncLoading" xml:space="preserve"><value>正在读取目录…</value></data>
   <data name="DbSyncComparing" xml:space="preserve"><value>正在对比源端和目标端…</value></data>
   <data name="DbSyncApplying" xml:space="preserve"><value>正在将预览中的变更应用到目标端…</value></data>
   <data name="DbSyncNoChanges" xml:space="preserve"><value>对比完成，两端未发现差异。</value></data>
-  <data name="DbSyncSummary" xml:space="preserve"><value>对比结果共 {0} 项，其中 {1} 项将应用。</value></data>
+  <data name="DbSyncSummary" xml:space="preserve"><value>共 {0} 项差异，其中 {1} 项可写入目标库。</value></data>
   <data name="DbSyncDetails" xml:space="preserve"><value>详情</value></data>
   <data name="DbSyncColumnDefinitions" xml:space="preserve"><value>源端：{0}&#xA;目标端：{1}</value></data>
   <data name="DbSyncCanceled" xml:space="preserve"><value>已取消对比。</value></data>
   <data name="DbSyncWriteInterrupted" xml:space="preserve"><value>写入已中断。请重新对比，检查目标端的实际状态。</value></data>
-  <data name="DbSyncConfirm" xml:space="preserve"><value>确定将预览中的变更从 {0} 应用到 {1} 吗？</value></data>
+  <data name="DbSyncConfirm" xml:space="preserve"><value>确定将 {0} 的这些变更写入 {1} 吗？</value></data>
   <data name="DbSyncScopeFormat" xml:space="preserve"><value>{0}（{1}） / {2} / {3}</value></data>
   <data name="DbSyncDatabaseScopeFormat" xml:space="preserve"><value>{0}（{1}） / {2}</value></data>
   <data name="DbSyncWriteFailed" xml:space="preserve"><value>同步未完成。请重新对比目标端，再决定是否继续应用变更。</value></data>
   <data name="DbSyncAfterApply" xml:space="preserve"><value>变更已应用，以下为重新对比后的结果。</value></data>
+  <data name="DbSyncStructure" xml:space="preserve"><value>表结构</value></data>
+  <data name="DbSyncData" xml:space="preserve"><value>表数据</value></data>
+  <data name="DbSyncChooseConnection" xml:space="preserve"><value>选择连接</value></data>
+  <data name="DbSyncChooseDatabase" xml:space="preserve"><value>选择数据库</value></data>
+  <data name="DbSyncDatabaseSchema" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="DbSyncSwap" xml:space="preserve"><value>交换来源库与目标库</value></data>
+  <data name="DbSyncTableHeading" xml:space="preserve"><value>表名</value></data>
+  <data name="DbSyncChangeHeading" xml:space="preserve"><value>差异内容</value></data>
+  <data name="DbSyncActionHeading" xml:space="preserve"><value>处理方式</value></data>
+  <data name="DbSyncSelectTitle" xml:space="preserve"><value>选择数据库</value></data>
+  <data name="DbSyncReviewTitle" xml:space="preserve"><value>查看差异</value></data>
+  <data name="DbSyncSelectHint" xml:space="preserve"><value>从左侧数据库读取，确认后写入右侧数据库。</value></data>
+  <data name="DbSyncReviewHint" xml:space="preserve"><value>选择差异可查看详情。确认后，可执行的变更将写入目标库。</value></data>
 </root>

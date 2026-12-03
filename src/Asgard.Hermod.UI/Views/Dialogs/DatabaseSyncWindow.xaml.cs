@@ -13,8 +13,28 @@ public partial class DatabaseSyncWindow : HermodDialog
         _model = new DatabaseSyncViewModel(service, Confirm, sourceId);
         InitializeComponent();
         DataContext = _model;
+        Loaded += (_, _) => FocusCurrentStep();
+        _model.PropertyChanged += OnModelChanged;
         Closing += (_, args) => args.Cancel = _model.IsApplying;
-        Closed += (_, _) => _model.Dispose();
+        Closed += (_, _) =>
+        {
+            _model.PropertyChanged -= OnModelChanged;
+            _model.Dispose();
+        };
+    }
+
+    // 页脚的“下一步”和“上一步”切换后会折叠，将键盘焦点交给新页面。
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DatabaseSyncViewModel.IsReviewing))
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusCurrentStep));
+    }
+
+    private void FocusCurrentStep()
+    {
+        if (!IsVisible) return;
+        if (_model.IsReviewing) ReviewHeading.Focus();
+        else SourceFields.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     private bool Confirm(string message) => new ConfirmationDialog(Text.Get("DbSyncTitle"), message,

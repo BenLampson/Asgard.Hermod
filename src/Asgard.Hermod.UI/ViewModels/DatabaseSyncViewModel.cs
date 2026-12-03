@@ -9,39 +9,48 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _operation;
     private (DatabaseSyncEndpoint Source, DatabaseSyncEndpoint Target, DatabaseSyncMode Mode)? _selection;
     private DatabaseSyncPlan? _plan;
+    private bool _changingDirection;
     private bool _disposed;
 
     internal DatabaseSyncViewModel(IDatabaseSyncService service, Func<string, bool> confirm, string? sourceId = null)
     {
         _service = service;
         _confirm = confirm;
-        _instances = service.GetInstances();
-        Source = new(service, OnSelectionChanged);
-        Target = new(service, OnSelectionChanged);
-        Modes = [new(DatabaseSyncMode.Structure, Text.Get("DatabaseObjectStructure")),
-            new(DatabaseSyncMode.Data, Text.Get("DatabaseObjectData")), new(DatabaseSyncMode.StructureAndData, Text.Get("DbSyncBoth"))];
+        _instances = service.GetInstances().ToArray();
+        bool CanChangeEndpoint() => !_changingDirection && !IsApplying;
+        Source = new(service, OnSelectionChanged, CanChangeEndpoint);
+        Target = new(service, OnSelectionChanged, CanChangeEndpoint);
+        Modes = [new(DatabaseSyncMode.Structure, Text.Get("DbSyncStructure")),
+            new(DatabaseSyncMode.Data, Text.Get("DbSyncData")), new(DatabaseSyncMode.StructureAndData, Text.Get("DbSyncBoth"))];
         Mode = Modes[0];
+        NextCommand = new RelayCommand(_ =>
+        {
+            if (VerifyEndpointLabels()) SetReviewing(true);
+        }, _ => CanNavigateForward);
+        BackCommand = new RelayCommand(_ => SetReviewing(false), _ => IsReviewing && CanChoose);
+        SwapCommand = new RelayCommand(_ => Swap(), _ => CanNavigateForward);
         CompareCommand = new RelayCommand(_ =>
         {
             AppliedNotice = "";
             Refresh();
-        }, _ => _selection.HasValue && _operation is null);
-        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => _plan?.CanApply == true && !IsBusy);
+        }, _ => !_disposed && IsReviewing && _selection.HasValue && !IsBusy);
+        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => !_disposed && IsReviewing && _plan?.CanApply == true && !IsBusy);
         StopCommand = new RelayCommand(_ => Stop(), _ => IsBusy && _operation?.IsCancellationRequested == false);
         Source.SetInstances(_instances);
+        Target.SetInstances(_instances);
         Source.Instance = _instances.FirstOrDefault(item => item.Id == sourceId);
         if (_instances.Count == 0) Status = Text.Get("DbSyncNoneAvailable");
     }
 
-    public DatabaseSyncSideViewModel Source { get; }
-    public DatabaseSyncSideViewModel Target { get; }
+    public DatabaseSyncSideViewModel Source { get; private set; }
+    public DatabaseSyncSideViewModel Target { get; private set; }
     public IReadOnlyList<ModeOption> Modes { get; }
     public ModeOption Mode
     {
         get;
         set
         {
-            if (value is null || !Modes.Contains(value) || !SetProperty(ref field, value)) return;
+            if (!CanChoose || value is null || !Modes.Contains(value) || !SetProperty(ref field, value)) return;
             // 构造期间命令尚未装配。
             if (CompareCommand is not null) OnSelectionChanged();
         }
@@ -49,20 +58,24 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
 
     public bool IsBusy => _operation is not null;
     public bool IsApplying { get; private set => SetProperty(ref field, value); }
-    public bool CanChoose => !IsApplying;
+    public bool CanChoose => !_disposed && !IsApplying;
+    public bool IsReviewing { get; private set => SetProperty(ref field, value); }
+    private bool CanNavigateForward => CanChoose && !_changingDirection && !IsReviewing && _selection.HasValue;
     public string Status { get; private set => SetProperty(ref field, value); } = "";
     public string AppliedNotice { get; private set => SetProperty(ref field, value); } = "";
     public IReadOnlyList<DatabaseSyncDifference> Differences => _plan?.Differences ?? [];
+    public RelayCommand NextCommand { get; }
+    public RelayCommand BackCommand { get; }
+    public RelayCommand SwapCommand { get; }
     public RelayCommand CompareCommand { get; }
     public RelayCommand StopCommand { get; }
     public AsyncRelayCommand ApplyCommand { get; }
 
     private void OnSelectionChanged()
     {
-        if (_disposed || IsApplying) return;
+        if (_disposed || _changingDirection || IsApplying) return;
         AppliedNotice = "";
-        var choices = _instances.Where(item => item.TypeId == Source.Instance?.TypeId).ToArray();
-        Target.SetInstances(choices);
+        Target.SetInstances(TargetChoices());
         var source = Source.Endpoint;
         var target = Target.Endpoint;
         if (source is not null && target is not null && source != target)
@@ -70,13 +83,41 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
             var next = (source, target, Mode.Value);
             if (_selection == next) return;
             _selection = next;
+            IsReviewing = false;
             Refresh();
             return;
         }
         _selection = null;
+        IsReviewing = false;
         CancelPreview();
         Status = source is not null && source == target ? Text.Get("DbSyncSameEndpoint") : "";
         NotifyCommands();
+    }
+
+    private IReadOnlyList<InstanceSummary> TargetChoices() => Source.Instance is { } source
+        ? _instances.Where(item => item.TypeId == source.TypeId).ToArray() : _instances;
+
+    private void SetReviewing(bool reviewing)
+    {
+        IsReviewing = reviewing;
+        NotifyCommands();
+    }
+
+    private void Swap()
+    {
+        // 连同已加载目录交换两侧；重新绑定 WPF 选择器期间忽略其暂时发回的空值。
+        _changingDirection = true;
+        try
+        {
+            CancelPreview();
+            (Source, Target) = (Target, Source);
+            Source.SetInstances(_instances);
+            Target.SetInstances(TargetChoices());
+            OnPropertyChanged(nameof(Source));
+            OnPropertyChanged(nameof(Target));
+        }
+        finally { _changingDirection = false; }
+        OnSelectionChanged();
     }
 
     private void Refresh()
@@ -117,9 +158,9 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
 
     private async Task ApplyAsync()
     {
-        if (_disposed || IsBusy || _plan is not { CanApply: true } plan) return;
+        if (_disposed || !IsReviewing || IsBusy || _plan is not { CanApply: true } plan) return;
         var prompt = Text.Format("DbSyncConfirm", Source.Describe(), Target.Describe());
-        if (!_confirm(prompt) || _disposed || !ReferenceEquals(_plan, plan) || !VerifyEndpointLabels()) return;
+        if (!_confirm(prompt) || _disposed || !IsReviewing || !ReferenceEquals(_plan, plan) || !VerifyEndpointLabels()) return;
         ClearPlan();
         using var operation = new CancellationTokenSource();
         _operation = operation;
@@ -161,9 +202,11 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
                 && item.TypeId == shown.TypeId && item.ProviderId == shown.ProviderId
                 && item.Name == shown.Name && item.ConnectionAddress == shown.ConnectionAddress);
             if (Current(Source.Instance) && Current(Target.Instance)) return true;
-            _instances = latest;
+            _instances = latest.ToArray();
             Source.Instance = null;
+            Target.Instance = null;
             Source.SetInstances(_instances);
+            Target.SetInstances(_instances);
             Status = Text.Get("DbSyncSelectionInvalid");
         }
         catch (Exception error)
@@ -205,6 +248,9 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(CanChoose));
+        NextCommand.NotifyCanExecuteChanged();
+        BackCommand.NotifyCanExecuteChanged();
+        SwapCommand.NotifyCanExecuteChanged();
         CompareCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
@@ -216,6 +262,7 @@ internal sealed class DatabaseSyncViewModel : ObservableObject, IDisposable
         Source.Dispose();
         Target.Dispose();
         CancelPreview();
+        NotifyCommands();
     }
 
     internal sealed record ModeOption(DatabaseSyncMode Value, string Label);

@@ -25,9 +25,12 @@ public sealed partial class ApplicationProcessTests
         double previousWidth = dialog.Current.BoundingRectangle.Width;
         transform.Resize(previousWidth * 0.9, dialog.Current.BoundingRectangle.Height);
         await UntilAsync(() => dialog.Current.BoundingRectangle.Width < previousWidth, "数据库同步窗口接受尺寸调整");
-        var apply = dialog.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "ApplyButton"));
-        Assert.NotNull(apply);
-        Assert.False(apply.Current.IsEnabled);
+        AutomationElement? FindAction(string name) => dialog.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, name));
+        await UntilAsync(() => FindAction("NextButton") is { } button && !button.Current.IsOffscreen, "选择端点页面显示下一步");
+        Assert.False(FindAction("NextButton")!.Current.IsEnabled);
+        var apply = FindAction("ApplyButton");
+        Assert.True(apply is null || apply.Current.IsOffscreen);
         ((WindowPattern)dialog.GetCurrentPattern(WindowPattern.Pattern)).Close();
         await UntilAsync(() => FindDialog() is null, "关闭同步窗口");
         await SelectNavigationAsync("Overview");
