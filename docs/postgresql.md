@@ -74,6 +74,35 @@ Changing scope invalidates earlier execution suggestions and stops forwarding ol
 scope conversation to the model; visible history is retained until confirmed clearing. Suggested SQL can be inserted into the editor or explicitly executed
 through the active query session. API keys are held only in process memory.
 
+## Compare and sync databases
+
+Open **Database → Compare and sync databases**. Select a source and target PostgreSQL
+instance, database and schema. Both sides can belong to the same instance. The
+preview compares tables by their original names and shows which changes can be
+applied to the target.
+
+Structure sync creates ordinary heap tables with supported built-in column types,
+primary keys and unique constraints. It can reproduce identity definitions and
+their sequence options, and append eligible nullable columns in source order.
+Differences involving existing column types, foreign keys, standalone indexes,
+computed columns or user-defined expressions require review in SQL. Before applying
+structural changes, Hermod locks the existing target tables and rechecks their
+definitions. All reviewed PostgreSQL DDL runs in one transaction. A failure
+rolls back every structural change in that batch.
+
+Data sync matches rows by the complete primary key, including composite keys.
+Applying a preview inserts missing rows and updates changed values. Rows present
+only on the target are retained. Data comparison requires matching structures.
+For a table created or extended by structure sync, compare again to preview its
+rows. Each side of a table comparison is limited to 1,000 rows and 10 MiB.
+
+A data write reacquires table locks and rechecks the reviewed rows in one target
+transaction. Tables with row security, triggers, identity or serial columns, or
+keys whose values cannot be matched unambiguously are excluded from automatic
+data writes. Temporal values, intervals, JSON and arbitrary-precision decimals
+use PostgreSQL's text input and output with fixed session settings so values
+such as timestamp infinity and microseconds survive the transfer.
+
 ## Verification
 
 The xUnit v3 protocol tests cover syntax boundaries, configuration, safe errors

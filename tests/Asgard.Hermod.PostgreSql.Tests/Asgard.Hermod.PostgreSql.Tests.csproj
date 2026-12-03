@@ -4,6 +4,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="xunit.v3" Version="4.0.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"><PrivateAssets>all</PrivateAssets></PackageReference>
+    <ProjectReference Include="../../src/Asgard.Hermod.Core/Asgard.Hermod.Core.csproj" />
     <ProjectReference Include="../../src/Asgard.Hermod.PostgreSql/Asgard.Hermod.PostgreSql.csproj" />
   </ItemGroup>
 </Project>

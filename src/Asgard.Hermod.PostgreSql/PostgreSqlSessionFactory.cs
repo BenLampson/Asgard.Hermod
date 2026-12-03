@@ -6,7 +6,10 @@ namespace Asgard.Hermod.PostgreSql;
 public sealed class PostgreSqlSessionFactory(ISshTcpStreamFactory ssh) : IPostgreSqlSessionFactory
 {
     /// <summary>建立独立会话，TLS 始终验证逻辑数据库主机名。</summary>
-    public async Task<IPostgreSqlSession> OpenAsync(InstanceConnectionOptions options, CancellationToken cancellationToken = default)
+    public async Task<IPostgreSqlSession> OpenAsync(InstanceConnectionOptions options, CancellationToken cancellationToken = default) =>
+        await OpenSessionAsync(options, cancellationToken).ConfigureAwait(false);
+
+    internal async Task<PostgreSqlSession> OpenSessionAsync(InstanceConnectionOptions options, CancellationToken cancellationToken)
     {
         var profile = PostgreSqlSessionOptions.Parse(options); var owned = new List<IDisposable>();
         PostgreSqlSshBridge? bridge = null; NpgsqlConnection? connection = null; NpgsqlDataSource? source = null;

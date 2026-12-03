@@ -21,7 +21,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         ISettingsEditor? settings = null, ITagManagementService? tags = null,
         IInstanceWorkspaceFactory? pageFactory = null, IAccountService? accounts = null, IAccountEditor? accountEditor = null,
         IInstanceProviderRegistry? registry = null, IRecentInstanceStore? recentInstances = null, IConfigurationSyncService? sync = null,
-        ApplicationUpdateViewModel? updates = null)
+        ApplicationUpdateViewModel? updates = null, IDatabaseSyncService? databaseSync = null)
     {
         ArgumentNullException.ThrowIfNull(themes);
         _themes = themes;
@@ -38,7 +38,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         Workspace.RenameInstanceCommand = Sidebar.RenameInstanceCommand;
         Workspace.Home.OpenLocalTerminalCommand = Sidebar.OpenLocalTerminalCommand;
         Workspace.RefreshInstanceMetadata(Sidebar.AllInstances);
-        Main = new MainWorkspaceViewModel(Sidebar, Workspace, editor, registry, settings);
+        Main = new MainWorkspaceViewModel(Sidebar, Workspace, editor, registry, settings, databaseSync);
         OpenSettingsCommand = new AsyncRelayCommand(_ => settings?.OpenAsync() ?? Task.CompletedTask,
             _ => settings is not null);
         OpenAccountCommand = new AsyncRelayCommand(_ => (IsSignedIn ? accountEditor?.OpenAsync() : accountEditor?.OpenForSignInAsync()) ?? Task.CompletedTask,
