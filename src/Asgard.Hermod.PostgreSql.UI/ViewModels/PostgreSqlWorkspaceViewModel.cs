@@ -169,7 +169,7 @@ public sealed partial class PostgreSqlWorkspaceViewModel : WorkspacePageViewMode
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
         { Tree?.Dispose(); Tree = null; if (_metadata is not null) await _metadata.DisposeAsync(); _metadata = null; }
         catch (Exception error)
-        { connectionError = Text.Error(error, "PostgreSqlConnectionFailed"); Tree?.Dispose(); Tree = null; if (_metadata is not null) await _metadata.DisposeAsync(); _metadata = null; }
+        { connectionError = error is PostgreSqlFailure failure ? Text.Format("MessageWithErrorCode", Text.Error(failure), failure.Code) : Text.Error(error, "PostgreSqlConnectionFailed"); Tree?.Dispose(); Tree = null; if (_metadata is not null) await _metadata.DisposeAsync(); _metadata = null; }
         finally
         {
             IsConnecting = false; Connection.Finish(IsClosed || linked.IsCancellationRequested ? "" : connectionError); Refresh();

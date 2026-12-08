@@ -725,6 +725,15 @@ targets, while completed, dismissed and superseded feedback cannot retry or
 cancel another request. Successful connections activate the workspace exactly
 once, and canceled connections never create an empty window.
 
+PostgreSQL, MySQL, Redis and RabbitMQ classify initial connection failures at their protocol
+boundaries. Only stable error codes, validated protocol codes and localized safe
+recommendations reach the connection test or workspace feedback. Network, TLS,
+authentication and database or topology failures remain distinct when the
+underlying exception provides reliable evidence; ambiguous SDK failures stay
+explicitly unknown. RabbitMQ reports safe HTTP status or management endpoint
+diagnostics without changing the unknown-outcome handling of mutations. Neither
+credentials nor raw server responses are displayed.
+
 Agent replies carry the original accepted question and an optional in-memory
 helpful/unhelpful mark. The four shared reply actions copy the complete original
 answer, restore the original question to an empty draft, and toggle mutually

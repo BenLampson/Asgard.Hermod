@@ -7,6 +7,25 @@ namespace Asgard.Hermod.PostgreSql.Tests;
 [Collection(WpfTestCollection.Name)]
 public sealed class PostgreSqlWorkspaceTests(WpfTestFixture fixture)
 {
+    [Theory]
+    [InlineData("en", "server did not offer TLS")]
+    [InlineData("zh-Hans", "服务器未提供 TLS")]
+    public Task InitialFailure_ShowsLocalizedCauseAndDiagnosticCode(string language, string expected) => fixture.RunOffscreenAsync(async () =>
+    {
+        Asgard.Hermod.Abstractions.Localization.Text.SetApplicationCulture(System.Globalization.CultureInfo.GetCultureInfo(language));
+        try
+        {
+            var server = new TestPostgreSql { OpenError = new PostgreSqlFailure("PostgreSqlConnectTlsUnavailable", "POSTGRESQL_TLS_UNAVAILABLE") };
+            var configs = new Configurations();
+            await using var page = new PostgreSqlWorkspaceViewModel(new(Configurations.Instance), configs, server, configs, new TestPostgreSqlDialogs(), "app");
+            await page.InitializeAsync(TestContext.Current.CancellationToken);
+            Assert.NotNull(page.InitialConnectionFailure);
+            Assert.Contains(expected, page.InitialConnectionFailure, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("POSTGRESQL_TLS_UNAVAILABLE", page.InitialConnectionFailure);
+        }
+        finally { Asgard.Hermod.Abstractions.Localization.Text.SetApplicationCulture(null); }
+    });
+
     [Fact]
     public Task ObjectTabs_DistinguishSameNamesInDifferentSchemas() => fixture.RunOffscreenAsync(async () =>
     {

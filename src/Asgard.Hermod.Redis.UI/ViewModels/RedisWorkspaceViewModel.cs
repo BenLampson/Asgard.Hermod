@@ -152,7 +152,7 @@ public sealed partial class RedisWorkspaceViewModel : WorkspacePageViewModel
         }
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
         { await ClearConnectionAsync(HasConnectedOnce); }
-        catch (Exception error) { connectionError = Text.Error(error, "RedisConnectionFailed"); await ClearConnectionAsync(HasConnectedOnce); }
+        catch (Exception error) { connectionError = error is RedisException failure ? Text.Format("MessageWithErrorCode", Text.Error(failure), failure.Code) : Text.Error(error, "RedisConnectionFailed"); await ClearConnectionAsync(HasConnectedOnce); }
         finally { IsConnecting = false; Connection.Finish(IsClosed || linked.IsCancellationRequested ? "" : connectionError); Refresh(); }
     }
 

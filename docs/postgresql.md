@@ -13,6 +13,17 @@ system trust or a custom CA and optional client certificate can be configured.
 Database and SSH credentials use the existing encrypted configuration storage.
 Hosting brands remain display metadata and do not alter the connection route.
 
+Connection failures report a localized cause, actionable checks and a stable
+diagnostic code. Where PostgreSQL supplies a valid SQLSTATE, it is shown without
+the server's raw message. DNS, network, authentication, database, certificate
+and server availability failures are distinguished when the underlying error
+provides that evidence. An SSH failure is reported as an SSH-stage failure.
+If a server rejects TLS negotiation, authentication has not started. Enable
+TLS on the server where possible; disabling TLS is an explicit choice for a
+trusted network and leaves database traffic unencrypted. Hermod never silently
+retries without TLS. Error diagnostics do not include passwords, connection
+strings, certificate paths or raw server responses.
+
 The instance catalog opens script Session workspaces using explicitly included
 databases of the same instance. One eligible database is used directly; multiple
 databases require selection, with an explicit Select all action. A Session retains

@@ -73,10 +73,40 @@ public sealed class MainConnectionFeedbackHeadlessTests(WpfTestFixture fixture)
         failure.RetryCommand.Execute(null); Assert.Equal(3, pages.Created.Count);
     });
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("zh-Hans")]
+    public Task DetailedConnectionFailure_IsRenderedAndWrappedInTheFeedbackCard(string language) => fixture.RunOffscreenAsync(async () =>
+    {
+        Text.SetApplicationCulture(CultureInfo.GetCultureInfo(language));
+        try
+        {
+            var source = new Source(); var pages = new Pages(); var themes = new ThemeService(Application.Current.Resources);
+            await using var shell = new ShellViewModel(source, new FakeInstanceEditor(), new Terminals(), themes, pageFactory: pages);
+            shell.Main.SelectedNavigation = shell.Main.Navigation[1];
+            var view = new AppShellView { DataContext = shell };
+            await Layout(view, 1000, 700, 1);
+            shell.Workspace.OpenInstance(new(source.GetInstances()[1]));
+            var page = pages.Created[0];
+            string detail = Text.Format("MessageWithErrorCode", Text.Get("PostgreSqlConnectTlsUnavailable"), "POSTGRESQL_TLS_UNAVAILABLE");
+            page.Failure = detail; page.Complete(false);
+            await shell.Workspace.InitializePageAsync(page);
+            await Layout(view, 1000, 700, 1);
+            var main = Assert.Single(WindowTestVisuals.Descendants<MainWorkspaceView>(view));
+            var overlay = (MainConnectionFeedback)main.FindName("OpenFeedback");
+            var rendered = Assert.Single(WindowTestVisuals.Descendants<TextBlock>(overlay), block => block.Text == detail);
+            Assert.Equal(TextWrapping.Wrap, rendered.TextWrapping);
+            Assert.True(rendered.ActualWidth > 0);
+            Assert.True(rendered.ActualHeight > rendered.FontSize * 2);
+        }
+        finally { Text.SetApplicationCulture(null); }
+    });
+
     private sealed class Page : WorkspacePageViewModel
     {
         private readonly TaskCompletionSource<bool> _pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal int Releases, Cancels;
+        internal string? Failure;
         internal Page(string id) : base(id, id, "database", id) { }
         public override WorkspaceConnectionViewModel ConnectionState { get; } = new();
         internal void Complete(bool success) => _pending.TrySetResult(success);
@@ -86,7 +116,7 @@ public sealed class MainConnectionFeedbackHeadlessTests(WpfTestFixture fixture)
             try
             {
                 if (await _pending.Task) { HasConnectedOnce = true; ConnectionState.Finish(); }
-                else ConnectionState.Finish(Text.Error(new IOException("unsafe connection-string=password")));
+                else ConnectionState.Finish(Failure ?? Text.Error(new IOException("unsafe connection-string=password")));
             }
             catch (OperationCanceledException) { ConnectionState.Finish(); }
         }

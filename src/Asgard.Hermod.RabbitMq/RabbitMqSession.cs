@@ -31,16 +31,16 @@ public sealed partial class RabbitMqSession : IRabbitMqSession
     /// <summary>读取服务器身份与版本，不依赖客户端 UI 标签判断能力。</summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        var identity = new RabbitMqRecord(await RequestAsync(HttpMethod.Get, "whoami", default, false, cancellationToken).ConfigureAwait(false));
+        var identity = new RabbitMqRecord(await RequestAsync(HttpMethod.Get, "whoami", default, false, cancellationToken, initializing: true).ConfigureAwait(false));
         Identity = identity;
         var tags = identity.Value("tags");
         _tags = tags.ValueKind == JsonValueKind.Array ? tags.EnumerateArray().Select(item => item.GetString() ?? "").ToArray()
             : identity.String("tags").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var overview = new RabbitMqRecord(await RequestAsync(HttpMethod.Get, "overview", default, false, cancellationToken).ConfigureAwait(false));
+        var overview = new RabbitMqRecord(await RequestAsync(HttpMethod.Get, "overview", default, false, cancellationToken, initializing: true).ConfigureAwait(false));
         Version = overview.String("rabbitmq_version");
     }
 
-    private async Task<JsonElement> RequestAsync(HttpMethod method, string path, JsonElement body, bool mutates, CancellationToken token, string? reason = null)
+    private async Task<JsonElement> RequestAsync(HttpMethod method, string path, JsonElement body, bool mutates, CancellationToken token, string? reason = null, bool initializing = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this); token.ThrowIfCancellationRequested();
         if (!IsConnected) throw new RabbitMqFailure("RabbitMqDisconnected", connectionLost: true);
@@ -68,6 +68,7 @@ public sealed partial class RabbitMqSession : IRabbitMqSession
                 bool unknown = mutates && ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout);
                 bool authenticationLost = response.StatusCode == HttpStatusCode.Unauthorized;
                 if (authenticationLost) IsConnected = false;
+                if (initializing) throw RabbitMqConnectionDiagnostic.Http(response.StatusCode, authenticationLost);
                 throw new RabbitMqFailure(unknown ? "RabbitMqOutcomeUnknown" : key, unknown, authenticationLost);
             }
             if (response.StatusCode == HttpStatusCode.NoContent) return default;
@@ -85,10 +86,12 @@ public sealed partial class RabbitMqSession : IRabbitMqSession
         }
         catch (RabbitMqFailure) { throw; }
         catch (OperationCanceledException) when (token.IsCancellationRequested && !mutates) { throw; }
-        catch (JsonException) { throw new RabbitMqFailure(mutates ? "RabbitMqOutcomeUnknown" : "RabbitMqInvalidResponse", mutates); }
+        catch (JsonException) { throw initializing ? new RabbitMqFailure("RabbitMqInvalidResponse", code: "RABBITMQ_PROTOCOL") : new RabbitMqFailure(mutates ? "RabbitMqOutcomeUnknown" : "RabbitMqInvalidResponse", mutates); }
+        catch (Asgard.Hermod.Ssh.SshException error) when (initializing) { throw RabbitMqConnectionDiagnostic.Create(error, Options.TimeoutSeconds); }
         catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException)
         {
             IsConnected = false;
+            if (initializing) throw RabbitMqConnectionDiagnostic.Create(error, Options.TimeoutSeconds);
             throw new RabbitMqFailure(mutates ? "RabbitMqOutcomeUnknown" : "RabbitMqConnectionFailed", mutates, true);
         }
     }

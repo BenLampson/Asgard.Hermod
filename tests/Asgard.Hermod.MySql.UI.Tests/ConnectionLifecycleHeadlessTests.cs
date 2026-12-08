@@ -6,6 +6,24 @@ namespace Asgard.Hermod.MySql.Tests;
 [Collection(WpfTestCollection.Name)]
 public sealed class ConnectionLifecycleHeadlessTests(WpfTestFixture fixture)
 {
+    [Theory]
+    [InlineData("en")]
+    [InlineData("zh-Hans")]
+    public Task InitialFailure_ShowsDetailedCauseAndCode(string language) => fixture.RunOffscreenAsync(async () =>
+    {
+        Asgard.Hermod.Abstractions.Localization.Text.SetApplicationCulture(System.Globalization.CultureInfo.GetCultureInfo(language));
+        try
+        {
+            var server = new TestMySql { OpenError = new MySqlFailure("MySqlConnectAuthentication", "MYSQL_AUTH", 1045) }; var configs = new Configurations();
+            await using var page = new MySqlWorkspaceViewModel(new(Configurations.Instance), configs, server, configs, new TestMySqlDialogs(), "app");
+            await page.InitializeAsync();
+            Assert.NotNull(page.InitialConnectionFailure);
+            Assert.Contains(Asgard.Hermod.Abstractions.Localization.Text.Format("MySqlConnectAuthentication", 1045), page.InitialConnectionFailure);
+            Assert.Contains("MYSQL_AUTH", page.InitialConnectionFailure);
+        }
+        finally { Asgard.Hermod.Abstractions.Localization.Text.SetApplicationCulture(null); }
+    });
+
     [Fact]
     public Task InitialFailure_DisablesCommandsAndReportsSharedStartupContract() => fixture.RunOffscreenAsync(async () =>
     {

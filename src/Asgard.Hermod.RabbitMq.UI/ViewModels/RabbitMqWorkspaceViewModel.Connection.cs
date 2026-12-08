@@ -32,7 +32,8 @@ public sealed partial class RabbitMqWorkspaceViewModel
         }
         catch (Exception error)
         {
-            failure = Text.Error(error, "RabbitMqConnectionFailed");
+            failure = error is RabbitMqFailure { Code: { } code } diagnostic
+                ? Text.Format("MessageWithErrorCode", Text.Error(diagnostic), code) : Text.Error(error, "RabbitMqConnectionFailed");
             if (_session is not null) { await _session.DisposeAsync(); _session = null; }
         }
         finally { Connection.Finish(failure); RefreshState(); }

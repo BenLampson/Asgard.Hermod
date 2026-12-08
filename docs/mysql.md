@@ -20,6 +20,11 @@ identity verification and disabled TLS are explicit choices with a warning.
 SSH reuses the existing authentication and host-key trust services. Changing a
 saved connection requires an explicit reconnect to affect an open workspace.
 
+Connection failures distinguish available network, SSH, TLS, authentication,
+database, permission and connection-limit evidence. The connection test and
+workspace report stable diagnostic codes; recognized MySQL server errors include
+their numeric code without exposing the server message or connection settings.
+
 ## Objects and SQL
 
 The real object tree loads each branch independently: databases, tables, views,

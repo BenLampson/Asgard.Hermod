@@ -10,6 +10,7 @@ public sealed class PostgreSqlSessionFactory(ISshTcpStreamFactory ssh) : IPostgr
     {
         var profile = PostgreSqlSessionOptions.Parse(options); var owned = new List<IDisposable>();
         PostgreSqlSshBridge? bridge = null; NpgsqlConnection? connection = null; NpgsqlDataSource? source = null;
+        bool openingSsh = profile.UsesSsh;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(profile.ConnectTimeout));
         try
@@ -22,6 +23,7 @@ public sealed class PostgreSqlSessionFactory(ISshTcpStreamFactory ssh) : IPostgr
                 Task<Stream> Open(CancellationToken token) => ssh.OpenAsync(sshOptions, profile.Host, profile.Port, token);
                 var first = await Open(timeout.Token).ConfigureAwait(false); bridge = new(first, Open);
             }
+            openingSsh = false;
             var settings = new NpgsqlConnectionStringBuilder
             {
                 Host = bridge is null ? profile.Host : "127.0.0.1",
@@ -44,7 +46,10 @@ public sealed class PostgreSqlSessionFactory(ISshTcpStreamFactory ssh) : IPostgr
                 GssEncryptionMode = GssEncryptionMode.Disable
             };
             var builder = new NpgsqlDataSourceBuilder(settings.ConnectionString);
-            PostgreSqlTls.Configure(builder, profile, owned); source = builder.Build();
+            try { PostgreSqlTls.Configure(builder, profile, owned); }
+            catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException or ArgumentException)
+            { throw new PostgreSqlFailure("PostgreSqlCertificateInvalid", "POSTGRESQL_CERTIFICATE"); }
+            source = builder.Build();
             connection = await source.OpenConnectionAsync(timeout.Token).ConfigureAwait(false);
             return new PostgreSqlSession(connection, source, profile, owned, bridge, this);
         }
@@ -54,8 +59,8 @@ public sealed class PostgreSqlSessionFactory(ISshTcpStreamFactory ssh) : IPostgr
             if (source is not null) await source.DisposeAsync().ConfigureAwait(false);
             if (bridge is not null) await bridge.DisposeAsync().ConfigureAwait(false);
             owned.ForEach(item => item.Dispose()); cancellationToken.ThrowIfCancellationRequested();
-            if (timeout.IsCancellationRequested) throw new PostgreSqlFailure("PostgreSqlConnectionTimeout", "POSTGRESQL_TIMEOUT");
-            throw PostgreSqlFailure.Safe(error);
+            if (timeout.IsCancellationRequested) throw PostgreSqlConnectionDiagnostic.Timeout(openingSsh, profile.ConnectTimeout);
+            throw PostgreSqlConnectionDiagnostic.Create(error, openingSsh, profile.TlsMode != "disabled", profile.ConnectTimeout);
         }
     }
 }

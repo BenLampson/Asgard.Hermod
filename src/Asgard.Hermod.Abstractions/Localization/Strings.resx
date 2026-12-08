@@ -3676,6 +3676,43 @@ Hiding to the notification area is temporarily unavailable. To exit Hermod, use 
   <data name="PostgreSqlAuthenticationVerified" xml:space="preserve"><value>Database authentication verified</value></data>
   <data name="PostgreSqlDatabaseVerified" xml:space="preserve"><value>Optional database and query access verified</value></data>
   <data name="PostgreSqlConfigurationInvalid" xml:space="preserve"><value>The PostgreSQL connection configuration is invalid.</value></data>
+  <data name="DataConnectDnsFailed" xml:space="preserve"><value>The host name could not be resolved. Check the host name and DNS configuration.</value></data>
+  <data name="DataConnectRefused" xml:space="preserve"><value>The connection was refused. Check the server address, port, listener, firewall, and any tunnel.</value></data>
+  <data name="DataConnectUnreachable" xml:space="preserve"><value>The host or network is unreachable. Check the network route, VPN, firewall, and server address.</value></data>
+  <data name="DataConnectClosed" xml:space="preserve"><value>The connection closed before the server was ready. Check the server logs, TLS mode, access rules, and network intermediaries.</value></data>
+  <data name="DataConnectNetworkFailed" xml:space="preserve"><value>A network error interrupted the connection. Check the address, port, network route, firewall, and any tunnel.</value></data>
+  <data name="DataConnectTimeoutDetail" xml:space="preserve"><value>The connection did not complete within {0} seconds. Check the address, port, network route, firewall, and server status.</value></data>
+  <data name="DataConnectSshTimeout" xml:space="preserve"><value>The SSH tunnel did not open within {0} seconds. Check the SSH address, port, authentication, and network route.</value></data>
+  <data name="DataConnectTlsHandshake" xml:space="preserve"><value>The TLS handshake or certificate verification failed. Check the server name, trusted CA, certificate validity, and client certificate settings.</value></data>
+  <data name="DataConnectUnexpected" xml:space="preserve"><value>The connection failed before the server was ready. Check the connection settings and server logs; no further safe diagnostic is available.</value></data>
+  <data name="RabbitMqConnectNotFound" xml:space="preserve"><value>The RabbitMQ Management API endpoint was not found. Check that the management plugin is enabled and verify the protocol, port, and path prefix.</value></data>
+  <data name="RabbitMqConnectHttp" xml:space="preserve"><value>The RabbitMQ Management API returned HTTP {0} during connection. Check the endpoint, proxy, access rules, and server status.</value></data>
+  <data name="MySqlConnectAuthentication" xml:space="preserve"><value>MySQL rejected authentication. Check the username, password, and account host access (error {0}).</value></data>
+  <data name="MySqlConnectDatabaseMissing" xml:space="preserve"><value>The selected initial database does not exist. Enter an existing database name in the connection settings (error {0}).</value></data>
+  <data name="MySqlConnectPermission" xml:space="preserve"><value>MySQL denied access to the connection or selected database. Check the account permissions and host access (error {0}).</value></data>
+  <data name="RedisConnectCredentials" xml:space="preserve"><value>Redis rejected authentication. Check the authentication mode, username, and password.</value></data>
+  <data name="MySqlConnectTooMany" xml:space="preserve"><value>MySQL has reached a connection limit. Close unused connections or ask the administrator to check the server limit (error {0}).</value></data>
+  <data name="RedisConnectAuthentication" xml:space="preserve"><value>Redis authentication or TLS negotiation failed. Check the account, password, TLS mode, and certificate settings.</value></data>
+  <data name="RedisConnectProtocol" xml:space="preserve"><value>The endpoint returned an unexpected Redis protocol response. Check the address, port, TLS mode, and any proxy.</value></data>
+  <data name="RedisConnectLoading" xml:space="preserve"><value>Redis is loading data and is not ready to accept connections. Check the server status and try again.</value></data>
+  <data name="RedisConnectTimeout" xml:space="preserve"><value>The Redis connection timed out. Check the server, network route, firewall, TLS mode, and configured timeout.</value></data>
+  <data name="PostgreSqlConnectSshTimeout" xml:space="preserve"><value>The SSH tunnel did not open within {0} seconds. Check the SSH address, port, authentication, and network route.</value></data>
+  <data name="PostgreSqlConnectTimeoutDetail" xml:space="preserve"><value>The PostgreSQL connection did not complete within {0} seconds. Check the address, port, network route, firewall, and server availability.</value></data>
+  <data name="PostgreSqlConnectTlsUnavailable" xml:space="preserve"><value>The server did not offer TLS, so authentication was not attempted. Enable TLS on the server, or explicitly disable TLS only on a trusted network; database traffic will be unencrypted.</value></data>
+  <data name="PostgreSqlConnectTlsHandshake" xml:space="preserve"><value>The TLS handshake or certificate verification failed. Check the server name, certificate validity, trusted CA, and client certificate settings.</value></data>
+  <data name="PostgreSqlConnectDnsFailed" xml:space="preserve"><value>The PostgreSQL host name could not be resolved. Check the host name and DNS configuration.</value></data>
+  <data name="PostgreSqlConnectRefused" xml:space="preserve"><value>The PostgreSQL connection was refused. Check the port, server listener, firewall, and access rules.</value></data>
+  <data name="PostgreSqlConnectUnreachable" xml:space="preserve"><value>The PostgreSQL host or network is unreachable. Check the network route, VPN, firewall, and server address.</value></data>
+  <data name="PostgreSqlConnectClosed" xml:space="preserve"><value>The connection closed before PostgreSQL was ready. Check the server logs, access rules, TLS mode, and network intermediaries.</value></data>
+  <data name="PostgreSqlConnectNetworkFailed" xml:space="preserve"><value>A network error interrupted the PostgreSQL connection. Check the address, port, network route, and firewall.</value></data>
+  <data name="PostgreSqlConnectUnexpected" xml:space="preserve"><value>The PostgreSQL connection failed before it was ready. Check the connection settings and server logs; no further safe diagnostic is available.</value></data>
+  <data name="PostgreSqlConnectBadPassword" xml:space="preserve"><value>PostgreSQL rejected the password. Check the database username and password (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectAuthRejected" xml:space="preserve"><value>PostgreSQL rejected authentication. Check the username, server authentication rules, source IP, and TLS mode (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectDatabaseMissing" xml:space="preserve"><value>The selected initial database does not exist. Enter an existing database name in the connection settings (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectPermissionDenied" xml:space="preserve"><value>PostgreSQL denied access to the selected database or connection. Check the account permissions (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectTooMany" xml:space="preserve"><value>PostgreSQL has reached a connection limit. Close unused connections or ask the administrator to check the server limit (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectServerUnavailable" xml:space="preserve"><value>PostgreSQL is not accepting connections yet. Check the server status and try again (SQLSTATE {0}).</value></data>
+  <data name="PostgreSqlConnectServerRejected" xml:space="preserve"><value>PostgreSQL rejected the connection. Check the server logs and access settings using SQLSTATE {0}.</value></data>
   <data name="PostgreSqlConnectionFailed" xml:space="preserve"><value>Unable to connect to PostgreSQL. Check the connection settings and network.</value></data>
   <data name="PostgreSqlConnectionTimeout" xml:space="preserve"><value>The PostgreSQL connection timed out.</value></data>
   <data name="PostgreSqlSshFailed" xml:space="preserve"><value>The SSH tunnel could not be established. Check SSH authentication and host trust.</value></data>

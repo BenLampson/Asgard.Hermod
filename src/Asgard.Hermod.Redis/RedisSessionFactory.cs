@@ -42,7 +42,7 @@ public sealed class RedisSessionFactory(ISshTcpStreamFactory ssh) : IRedisSessio
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         { connection?.Dispose(); owned.ForEach(item => item.Dispose()); throw; }
         catch (Exception error)
-        { connection?.Dispose(); owned.ForEach(item => item.Dispose()); throw RedisException.Safe(error); }
+        { connection?.Dispose(); owned.ForEach(item => item.Dispose()); throw RedisConnectionDiagnostic.Create(error, profile.TimeoutSeconds); }
 
         ConfigurationOptions Configure(string prefix)
         {
@@ -65,7 +65,11 @@ public sealed class RedisSessionFactory(ISshTcpStreamFactory ssh) : IRedisSessio
                 Tunnel = profile.Route == "direct" ? null : new RedisTunnel(profile, ssh, cancellationToken),
             };
             foreach (var endpoint in profile.Endpoints) configuration.EndPoints.Add(endpoint.ToEndPoint());
-            RedisTls.Configure(configuration, profile, prefix, owned); return configuration;
+            try { RedisTls.Configure(configuration, profile, prefix, owned); }
+            catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException or ArgumentException
+                || error.Data["Hermod.ResourceKey"] as string == "RedisCertificateInvalid")
+            { throw new RedisException("RedisCertificateInvalid", "REDIS_CERTIFICATE"); }
+            return configuration;
         }
     }
 

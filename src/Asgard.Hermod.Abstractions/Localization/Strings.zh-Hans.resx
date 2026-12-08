@@ -3676,6 +3676,43 @@
   <data name="PostgreSqlAuthenticationVerified" xml:space="preserve"><value>数据库认证已验证</value></data>
   <data name="PostgreSqlDatabaseVerified" xml:space="preserve"><value>可选数据库及查询访问已验证</value></data>
   <data name="PostgreSqlConfigurationInvalid" xml:space="preserve"><value>PostgreSQL 连接配置无效。</value></data>
+  <data name="DataConnectDnsFailed" xml:space="preserve"><value>无法解析主机名。请检查主机名和 DNS 配置。</value></data>
+  <data name="DataConnectRefused" xml:space="preserve"><value>连接被拒绝。请检查服务器地址、端口、监听、防火墙和所用隧道。</value></data>
+  <data name="DataConnectUnreachable" xml:space="preserve"><value>无法到达主机或网络。请检查网络路由、VPN、防火墙和服务器地址。</value></data>
+  <data name="DataConnectClosed" xml:space="preserve"><value>服务器就绪前连接已关闭。请检查服务器日志、TLS 模式、访问规则和网络中间设备。</value></data>
+  <data name="DataConnectNetworkFailed" xml:space="preserve"><value>连接因网络错误中断。请检查地址、端口、网络路由、防火墙和所用隧道。</value></data>
+  <data name="DataConnectTimeoutDetail" xml:space="preserve"><value>连接在 {0} 秒内未能完成。请检查地址、端口、网络路由、防火墙和服务器状态。</value></data>
+  <data name="DataConnectSshTimeout" xml:space="preserve"><value>SSH 隧道在 {0} 秒内未能建立。请检查 SSH 地址、端口、认证方式和网络路由。</value></data>
+  <data name="DataConnectTlsHandshake" xml:space="preserve"><value>TLS 握手或证书验证失败。请检查服务器名称、受信任的 CA、证书有效期和客户端证书设置。</value></data>
+  <data name="DataConnectUnexpected" xml:space="preserve"><value>服务器就绪前连接失败。请检查连接设置和服务器日志；没有更多可安全显示的诊断信息。</value></data>
+  <data name="RabbitMqConnectNotFound" xml:space="preserve"><value>未找到 RabbitMQ 管理 API。请检查管理插件是否启用，并核对协议、端口和路径前缀。</value></data>
+  <data name="RabbitMqConnectHttp" xml:space="preserve"><value>连接时 RabbitMQ 管理 API 返回 HTTP {0}。请检查地址、代理、访问规则和服务器状态。</value></data>
+  <data name="MySqlConnectAuthentication" xml:space="preserve"><value>MySQL 拒绝了身份认证。请检查用户名、密码和账号允许访问的来源主机（错误码 {0}）。</value></data>
+  <data name="MySqlConnectDatabaseMissing" xml:space="preserve"><value>所选的初始数据库不存在。请在连接设置中填写已有的数据库名称（错误码 {0}）。</value></data>
+  <data name="MySqlConnectPermission" xml:space="preserve"><value>MySQL 拒绝访问连接或所选数据库。请检查账号权限和允许访问的来源主机（错误码 {0}）。</value></data>
+  <data name="RedisConnectCredentials" xml:space="preserve"><value>Redis 拒绝了身份认证。请检查认证方式、用户名和密码。</value></data>
+  <data name="MySqlConnectTooMany" xml:space="preserve"><value>MySQL 已达到连接数限制。请关闭不用的连接，或联系管理员检查服务器限制（错误码 {0}）。</value></data>
+  <data name="RedisConnectAuthentication" xml:space="preserve"><value>Redis 身份认证或 TLS 协商失败。请检查账号、密码、TLS 模式和证书设置。</value></data>
+  <data name="RedisConnectProtocol" xml:space="preserve"><value>目标返回了非预期的 Redis 协议响应。请检查地址、端口、TLS 模式和所用代理。</value></data>
+  <data name="RedisConnectLoading" xml:space="preserve"><value>Redis 正在加载数据，尚未准备好接受连接。请检查服务器状态并重试。</value></data>
+  <data name="RedisConnectTimeout" xml:space="preserve"><value>Redis 连接超时。请检查服务器、网络路由、防火墙、TLS 模式和配置的超时时间。</value></data>
+  <data name="PostgreSqlConnectSshTimeout" xml:space="preserve"><value>SSH 隧道在 {0} 秒内未能建立。请检查 SSH 地址、端口、认证方式和网络路由。</value></data>
+  <data name="PostgreSqlConnectTimeoutDetail" xml:space="preserve"><value>PostgreSQL 连接在 {0} 秒内未能完成。请检查地址、端口、网络路由、防火墙和服务器状态。</value></data>
+  <data name="PostgreSqlConnectTlsUnavailable" xml:space="preserve"><value>服务器未提供 TLS，因此尚未尝试身份认证。请在服务器启用 TLS；仅在可信网络中才可明确选择关闭 TLS，关闭后数据库流量将不会加密。</value></data>
+  <data name="PostgreSqlConnectTlsHandshake" xml:space="preserve"><value>TLS 握手或证书验证失败。请检查服务器名称、证书有效期、受信任的 CA 和客户端证书设置。</value></data>
+  <data name="PostgreSqlConnectDnsFailed" xml:space="preserve"><value>无法解析 PostgreSQL 主机名。请检查主机名和 DNS 配置。</value></data>
+  <data name="PostgreSqlConnectRefused" xml:space="preserve"><value>PostgreSQL 连接被拒绝。请检查端口、服务器监听、防火墙和访问规则。</value></data>
+  <data name="PostgreSqlConnectUnreachable" xml:space="preserve"><value>无法到达 PostgreSQL 主机或网络。请检查网络路由、VPN、防火墙和服务器地址。</value></data>
+  <data name="PostgreSqlConnectClosed" xml:space="preserve"><value>PostgreSQL 就绪前连接已关闭。请检查服务器日志、访问规则、TLS 模式和网络中间设备。</value></data>
+  <data name="PostgreSqlConnectNetworkFailed" xml:space="preserve"><value>PostgreSQL 连接因网络错误中断。请检查地址、端口、网络路由和防火墙。</value></data>
+  <data name="PostgreSqlConnectUnexpected" xml:space="preserve"><value>PostgreSQL 连接在就绪前失败。请检查连接设置和服务器日志；没有更多可安全显示的诊断信息。</value></data>
+  <data name="PostgreSqlConnectBadPassword" xml:space="preserve"><value>PostgreSQL 拒绝了密码。请检查数据库用户名和密码（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectAuthRejected" xml:space="preserve"><value>PostgreSQL 拒绝了身份认证。请检查用户名、服务器认证规则、来源 IP 和 TLS 模式（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectDatabaseMissing" xml:space="preserve"><value>所选的初始数据库不存在。请在连接设置中填写已有的数据库名称（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectPermissionDenied" xml:space="preserve"><value>PostgreSQL 拒绝访问所选数据库或连接。请检查账号权限（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectTooMany" xml:space="preserve"><value>PostgreSQL 已达到连接数限制。请关闭不用的连接，或联系管理员检查服务器限制（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectServerUnavailable" xml:space="preserve"><value>PostgreSQL 暂时不接受连接。请检查服务器状态并重试（SQLSTATE {0}）。</value></data>
+  <data name="PostgreSqlConnectServerRejected" xml:space="preserve"><value>PostgreSQL 拒绝了连接。请根据 SQLSTATE {0} 检查服务器日志和访问设置。</value></data>
   <data name="PostgreSqlConnectionFailed" xml:space="preserve"><value>无法连接 PostgreSQL，请检查连接设置和网络。</value></data>
   <data name="PostgreSqlConnectionTimeout" xml:space="preserve"><value>PostgreSQL 连接超时。</value></data>
   <data name="PostgreSqlSshFailed" xml:space="preserve"><value>无法建立 SSH 隧道，请检查 SSH 认证和主机信任。</value></data>

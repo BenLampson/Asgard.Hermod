@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Asgard.Hermod.Redis.Tests" />
     <EmbeddedResource Include="Scripts/*.lua" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />

@@ -32,6 +32,7 @@ public sealed class RabbitMqInstanceProvider(string route, IRabbitMqSessionFacto
                  new(Text.Format("RabbitMqVisibleVhosts", hosts.Total), true)]);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (RabbitMqFailure error) { return new(false, Text.Error(error), error.Code); }
         catch (Exception error) { return new(false, Text.Error(error, "RabbitMqConnectionFailed")); }
     }
 }

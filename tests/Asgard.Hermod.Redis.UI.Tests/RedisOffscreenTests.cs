@@ -13,6 +13,25 @@ namespace Asgard.Hermod.Redis.Tests;
 [Collection(WpfTestCollection.Name)]
 public sealed class RedisOffscreenTests(WpfTestFixture fixture)
 {
+    [Theory]
+    [InlineData("en")]
+    [InlineData("zh-Hans")]
+    public Task InitialFailure_ShowsDetailedCauseAndCode(string language) => fixture.RunOffscreenAsync(async () =>
+    {
+        Text.SetApplicationCulture(CultureInfo.GetCultureInfo(language));
+        try
+        {
+            var configs = new RedisTestConfigurations();
+            var session = new RedisTestSession { OpenError = new RedisException("RedisConnectProtocol", "REDIS_PROTOCOL") };
+            await using var page = new RedisWorkspaceViewModel(new(configs.CurrentInstance), configs, session, configs, new RedisTestDialogs());
+            await page.InitializeAsync();
+            Assert.NotNull(page.InitialConnectionFailure);
+            Assert.Contains(Text.Get("RedisConnectProtocol"), page.InitialConnectionFailure);
+            Assert.Contains("REDIS_PROTOCOL", page.InitialConnectionFailure);
+        }
+        finally { Text.SetApplicationCulture(null); }
+    });
+
     [Fact]
     public Task LeafClick_KeepsAncestorExpansionSelectionAndLoadedNodes() => fixture.RunOffscreenAsync(async () =>
     {

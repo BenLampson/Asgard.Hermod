@@ -3,6 +3,26 @@ namespace Asgard.Hermod.RabbitMq.UI.Tests;
 [Collection(HeadlessCollection.Name)]
 public sealed class WorkspaceTests(HeadlessFixture fixture)
 {
+    [Theory]
+    [InlineData("en", "management plugin")]
+    [InlineData("zh-Hans", "管理插件")]
+    public Task InitialConnectionFailure_ShowsLocalizedCauseAndCode(string language, string expected) => fixture.RunAsync(async () =>
+    {
+        Text.SetApplicationCulture(CultureInfo.GetCultureInfo(language));
+        var config = new TestConfigurations();
+        await using var model = new RabbitMqWorkspaceViewModel(new(TestConfigurations.Instance), config, new FailingFactory(), config, new TestDialogs());
+        await model.InitializeAsync();
+        Assert.NotNull(model.InitialConnectionFailure);
+        Assert.Contains(expected, model.InitialConnectionFailure, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("RABBITMQ_ENDPOINT", model.InitialConnectionFailure);
+    });
+
+    private sealed class FailingFactory : IRabbitMqSessionFactory
+    {
+        public Task<IRabbitMqSession> OpenAsync(InstanceConnectionOptions options, CancellationToken cancellationToken = default) =>
+            throw new RabbitMqFailure("RabbitMqConnectNotFound", code: "RABBITMQ_ENDPOINT");
+    }
+
     internal static RabbitMqWorkspaceViewModel Model(FakeRabbitMq server, TestDialogs dialogs)
     { var config = new TestConfigurations(); return new(new(TestConfigurations.Instance), config, server, config, dialogs) { IsActive = false }; }
     [Fact]
