@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:terminal="clr-namespace:Asgard.Hermod.WinTerminal;assembly=Asgard.Hermod.WinTerminal" xmlns:controls="clr-namespace:Asgard.Hermod.UI.Controls">
  <Style TargetType="terminal:TerminalControl">
-  <Setter Property="ContextMenu"><Setter.Value><controls:TerminalClipboardMenu /></Setter.Value></Setter>
+  <!-- WPF 按具体类型查找隐式样式，终端菜单需要显式引用 ContextMenu 的样式。 -->
+  <Setter Property="ContextMenu">
+   <Setter.Value><controls:TerminalClipboardMenu Style="{DynamicResource {x:Type ContextMenu}}" /></Setter.Value>
+  </Setter>
  </Style>
 </ResourceDictionary>
