@@ -14,9 +14,10 @@ public sealed class MainWorkspaceViewModel : ObservableObject, IDisposable
 
     /// <summary>所有按钮路由到既有真实应用服务，不生成示例数据。</summary>
     public MainWorkspaceViewModel(InstanceSidebarViewModel catalog, WorkspaceViewModel workspace, IInstanceEditor editor,
-        IInstanceProviderRegistry? registry, ISettingsEditor? settings)
+        IInstanceProviderRegistry? registry, ISettingsEditor? settings, IDatabaseSyncService? databaseSync = null)
     {
         _catalog = catalog; _workspace = workspace; _editor = editor;
+        DatabaseSync = databaseSync;
         Navigation = [new("overview", Text.Get("MainOverview"), "house"), new("all", Text.Get("MainAllInstances"), "list"),
             new("database", Text.Get("MainDatabase"), "database", Text.Get("MainDatabaseProducts")),
             new("ssh", Text.Get("MainSsh"), "terminal", Text.Get("MainServerConnections")),
@@ -53,7 +54,7 @@ public sealed class MainWorkspaceViewModel : ObservableObject, IDisposable
         {
             if (value is null || !Navigation.Contains(value) || !SetProperty(ref field, value)) return;
             _page = 1; SelectedRow = null;
-            foreach (string name in new[] { nameof(IsOverview), nameof(Title), nameof(Description), nameof(OverviewVisibility), nameof(ListVisibility), nameof(SectionMargin), nameof(FooterHeight) }) OnPropertyChanged(name);
+            foreach (string name in new[] { nameof(IsOverview), nameof(Title), nameof(Description), nameof(OverviewVisibility), nameof(ListVisibility), nameof(DatabaseSyncVisibility), nameof(SectionMargin), nameof(FooterHeight) }) OnPropertyChanged(name);
             SetListWidth(_viewWidth);
             RefreshRows();
         }
@@ -64,6 +65,9 @@ public sealed class MainWorkspaceViewModel : ObservableObject, IDisposable
     public Visibility OverviewVisibility => IsOverview ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>全部及类型列表共用真实数据投影。</summary>
     public Visibility ListVisibility => IsOverview ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>数据库列表中的对比入口仅在已装配同步服务时显示。</summary>
+    public Visibility DatabaseSyncVisibility => DatabaseSync is not null && SelectedNavigation.Id == "database" ? Visibility.Visible : Visibility.Collapsed;
+    internal IDatabaseSyncService? DatabaseSync { get; }
     /// <summary>正文标题。</summary>
     public string Title => IsOverview ? Text.Get("MainWorkbench") : SelectedNavigation.Title;
     /// <summary>完整本地化句子，不用数量片段拼接说明。</summary>

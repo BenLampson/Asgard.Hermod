@@ -203,6 +203,55 @@ outcomes block resubmission until reconnect-and-verify confirms the baseline or
 submitted values. A mixed/different state requires resolving the differences.
 Closing, refreshing or requerying confirms save/discard/cancel for pending edits.
 
+## Comparing and synchronizing databases
+
+Open **Compare and sync databases** from the database instance list. On the left, choose
+the connection and database to read from. On the right, choose the connection and database
+to update. Both databases can belong to the same MySQL instance. The arrow at the top
+shows the direction, and the swap button exchanges the two selections.
+
+Choose **Options** to compare table structure, table data, or both, then select
+**Compare**. Each applicable difference has its own checkbox. Choose individual
+table creations, column additions or per-table data changes, or use **Clear
+selection** and check only the actions you want. Target-only and manual-review
+items are shown for reference.
+
+**Preview selected changes** lists only the checked actions, including their DDL
+or insert/update counts. **Back** lets you adjust the checkboxes. **Sync to
+target** asks you to confirm the selected count and endpoints. The result page
+reports the outcome. **Compare again** reads the current differences and leaves
+the remaining actions unchecked after an execution attempt.
+
+**Save profile** and **Load profile** on the connection page reuse the saved instance
+IDs, database names and compare options. Return to this page after checking items
+to save those choices too. Loading a profile checks that both connections and scopes
+are still available. Execution always requires a fresh comparison and confirmation.
+
+Structure comparison uses each visible base table's column definitions, ordered
+keys, indexes, constraints, table options and visible triggers. The automatic
+actions create ordinary InnoDB tables and append selected compatible columns. If a column is skipped and appended later, its final position can differ from the source.
+Foreign keys, generated columns, partitioning and other complex definitions
+require manual review. Stored routines, events and views are outside this table
+comparison. If a table needs structural changes, apply those changes and compare
+again to preview its rows.
+
+Data comparison matches complete primary keys, including composite keys. The
+preview counts inserts and updates and shows how many target-only rows are kept.
+Character primary keys require the exact, no-pad `utf8mb4_0900_bin` collation.
+Binary and numeric primary keys are supported. Tables with triggers, visible
+cascading update rules, on-update columns, or types that cannot round-trip
+through the connector require manual review. Automatic writes require a direct global,
+database or table-level `TRIGGER` grant so Hermod can verify trigger visibility.
+The preview reads up to 1,000 rows and 10 MiB on each side of each table. A table
+exceeding either limit is skipped in full.
+
+Applying a plan checks the selected configurations and refreshes the comparison.
+Appending columns requires `LOCK TABLES` permission. Hermod takes a write lock
+on the target table, rechecks its definition and appends all approved columns in
+one ALTER. InnoDB locks and rechecks the target rows inside the write transaction. MySQL
+commits DDL individually, so after an interruption run a new comparison to see
+which structural changes took effect.
+
 ## Verification
 
 Run the solution build, format check and xUnit v3 suite. Pure tests need no server.

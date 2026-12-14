@@ -11,7 +11,9 @@ public static class MySqlServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         if (services.Any(item => item.ServiceType == typeof(IMySqlSessionFactory))) return services;
-        services.TryAddSingleton<IMySqlSessionFactory, MySqlSessionFactory>();
+        services.TryAddSingleton<MySqlSessionFactory>();
+        services.TryAddSingleton<IMySqlSessionFactory>(provider => provider.GetRequiredService<MySqlSessionFactory>());
+        services.AddSingleton<IDatabaseSyncProvider, MySqlSyncProvider>();
         foreach (string route in new[] { MySqlIds.Direct, MySqlIds.Ssh })
             services.AddSingleton<IInstanceProvider>(provider => new MySqlInstanceProvider(route, provider.GetRequiredService<IMySqlSessionFactory>()));
         return services;

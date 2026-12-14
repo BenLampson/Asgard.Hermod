@@ -85,6 +85,45 @@ Changing scope invalidates earlier execution suggestions and stops forwarding ol
 scope conversation to the model; visible history is retained until confirmed clearing. Suggested SQL can be inserted into the editor or explicitly executed
 through the active query session. API keys are held only in process memory.
 
+## Compare and sync databases
+
+Open **Database → Compare and sync databases**. Choose the source connection, database
+and schema on the left and the target on the right. Both sides can belong to the same
+PostgreSQL instance. The arrow at the top shows the chosen direction. Use the swap
+button to reverse it.
+
+Choose **Options** to set the comparison scope and click **Compare**. Check the
+tables, column additions and per-table data changes to sync. **Preview selected
+changes** shows only those operations and their DDL or row counts. Use **Back** to
+adjust the selection or **Sync to target** to confirm and execute it. The result
+page reports the outcome and offers a fresh comparison.
+
+On the connection page, **Save profile** and **Load profile** reuse the endpoints,
+schemas and options. Returning there after selecting changes also lets you save the
+checked objects. Loading a profile leaves comparison and execution under user control.
+
+Structure sync creates ordinary heap tables with supported built-in column types,
+primary keys and unique constraints. It can reproduce identity definitions and
+their sequence options, and append selected eligible nullable columns. Selected columns are appended in source order within each batch. A column skipped and appended later can have a different physical position on the target.
+Differences involving existing column types, foreign keys, standalone indexes,
+computed columns or user-defined expressions require review in SQL. Before applying
+structural changes, Hermod locks the existing target tables and rechecks their
+definitions. All reviewed PostgreSQL DDL runs in one transaction. A failure
+rolls back every structural change in that batch.
+
+Data sync matches rows by the complete primary key, including composite keys.
+Applying a preview inserts missing rows and updates changed values. Rows present
+only on the target are retained. Data comparison requires matching structures.
+For a table created or extended by structure sync, compare again to preview its
+rows. Each side of a table comparison is limited to 1,000 rows and 10 MiB.
+
+A data write reacquires table locks and rechecks the reviewed rows in one target
+transaction. Tables with row security, triggers, identity or serial columns, or
+keys whose values cannot be matched unambiguously are excluded from automatic
+data writes. Temporal values, intervals, JSON and arbitrary-precision decimals
+use PostgreSQL's text input and output with fixed session settings so values
+such as timestamp infinity and microseconds survive the transfer.
+
 ## Verification
 
 The xUnit v3 protocol tests cover syntax boundaries, configuration, safe errors

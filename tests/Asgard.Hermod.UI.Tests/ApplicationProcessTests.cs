@@ -34,6 +34,7 @@ public sealed partial class ApplicationProcessTests
             await UntilAsync(() => { primary.Refresh(); main = primary.MainWindowHandle; return main != 0 && IsWindowVisible(main); });
             var root = AutomationElement.FromHandle(main);
             Assert.Equal("Asgard Hermod", root.Current.Name);
+            await InspectDatabaseSyncAsync(primary.Id, root);
             await OpenUnavailableInstanceAndReturnToListAsync(primary.Id, root, main);
             await OpenUnavailableInstanceAndReturnToListAsync(primary.Id, root, main);
             Assert.DoesNotContain(Windows(primary.Id), window => window.Current.Name.Contains("Acceptance database", StringComparison.Ordinal));

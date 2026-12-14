@@ -1,4 +1,5 @@
 using System.Windows.Controls.Primitives;
+using Asgard.Hermod.UI.Views.Dialogs;
 using Asgard.Hermod.UI.Windowing;
 
 namespace Asgard.Hermod.UI.Views.Shell;
@@ -49,6 +50,13 @@ public partial class MainWorkspaceView : UserControl
     {
         if (args.Key == Key.Enter && DataContext is MainWorkspaceViewModel { SelectedRow: { } row } model)
         { model.OpenCommand.Execute(row); args.Handled = true; }
+    }
+    private void OnDatabaseSyncClick(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainWorkspaceViewModel { DatabaseSync: { } service } model) return;
+        var owner = Window.GetWindow(this);
+        try { new DatabaseSyncWindow(service, model.SelectedRow?.Instance.Id) { Owner = owner }.ShowDialog(); }
+        catch (Exception error) { new MessageDialog(Text.Get("DbSyncTitle"), Text.Error(error)) { Owner = owner }.ShowDialog(); }
     }
     private void OnMoreClick(object sender, RoutedEventArgs args)
     {

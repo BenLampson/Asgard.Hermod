@@ -11,7 +11,9 @@ public static class PostgreSqlServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         if (services.Any(item => item.ServiceType == typeof(IPostgreSqlSessionFactory))) return services;
-        services.TryAddSingleton<IPostgreSqlSessionFactory, PostgreSqlSessionFactory>();
+        services.TryAddSingleton<PostgreSqlSessionFactory>();
+        services.TryAddSingleton<IPostgreSqlSessionFactory>(provider => provider.GetRequiredService<PostgreSqlSessionFactory>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDatabaseSyncProvider, PostgreSqlSyncProvider>());
         foreach (string route in new[] { PostgreSqlIds.Direct, PostgreSqlIds.Ssh })
             services.AddSingleton<IInstanceProvider>(provider => new PostgreSqlInstanceProvider(route, provider.GetRequiredService<IPostgreSqlSessionFactory>()));
         return services;

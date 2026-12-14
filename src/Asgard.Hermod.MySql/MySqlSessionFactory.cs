@@ -6,7 +6,10 @@ namespace Asgard.Hermod.MySql;
 public sealed class MySqlSessionFactory(ISshTcpStreamFactory ssh) : IMySqlSessionFactory
 {
     /// <summary>创建独立连接，不使用池化或自动重试。</summary>
-    public async Task<IMySqlSession> OpenAsync(InstanceConnectionOptions options, CancellationToken cancellationToken = default)
+    public async Task<IMySqlSession> OpenAsync(InstanceConnectionOptions options, CancellationToken cancellationToken = default) =>
+        await OpenCoreAsync(options, false, cancellationToken).ConfigureAwait(false);
+
+    internal async Task<MySqlSession> OpenCoreAsync(InstanceConnectionOptions options, bool synchronize, CancellationToken cancellationToken)
     {
         var profile = MySqlSessionOptions.Parse(options); var owned = new List<IDisposable>();
         MySqlSshBridge? bridge = null; MySqlConnection? connection = null;
@@ -41,6 +44,8 @@ public sealed class MySqlSessionFactory(ISshTcpStreamFactory ssh) : IMySqlSessio
                 PersistSecurityInfo = false,
                 ApplicationName = "Hermod",
                 GuidFormat = MySqlGuidFormat.None,
+                // 同步需保留 TINYINT(1) 的原始整数，包括布尔值以外的数。
+                TreatTinyAsBoolean = !synchronize,
                 // Required 防止明文降级；VerifyFull 使用上述逻辑主机和系统/自定义信任回调。
                 SslMode = profile.TlsMode == "disabled" ? MySqlSslMode.Disabled : MySqlSslMode.Required,
             };
@@ -49,6 +54,13 @@ public sealed class MySqlSessionFactory(ISshTcpStreamFactory ssh) : IMySqlSessio
             catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException or ArgumentException)
             { throw new MySqlFailure("MySqlCertificateInvalid", "MYSQL_CERTIFICATE"); }
             await connection.OpenAsync(timeout.Token).ConfigureAwait(false);
+            if (synchronize)
+            {
+                // 两端使用相同的时间与转义语义，并让截断及非法转换成为错误。
+                using var setup = connection.CreateCommand();
+                setup.CommandText = "SET SESSION time_zone='+00:00', SESSION sql_mode='STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO', SESSION sql_quote_show_create=1";
+                await setup.ExecuteNonQueryAsync(timeout.Token).ConfigureAwait(false);
+            }
             return new MySqlSession(connection, profile, owned, bridge);
         }
         catch (Exception error)

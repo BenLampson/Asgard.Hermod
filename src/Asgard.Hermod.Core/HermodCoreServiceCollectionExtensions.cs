@@ -12,6 +12,7 @@ public static class HermodCoreServiceCollectionExtensions
         services.TryAddSingleton<IInstanceProviderRegistry, InstanceProviderRegistry>();
         services.TryAddSingleton<IWorkspaceDataSource, LocalWorkspaceDataSource>();
         services.TryAddSingleton<ITemporaryFileStorage>(_ => new LocalTemporaryFileStorage());
+        services.TryAddSingleton<IDatabaseSyncService, DatabaseSyncService>();
         return services;
     }
 }

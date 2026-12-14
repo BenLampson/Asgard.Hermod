@@ -7,6 +7,7 @@ internal sealed partial class MySqlSession(MySqlConnection connection, MySqlSess
     IReadOnlyList<IDisposable> owned, MySqlSshBridge? bridge) : IMySqlSession
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    internal MySqlConnection SyncConnection => connection;
     private bool _disposed;
     private bool _connectionLost;
     private bool _hasExecutedUserSql;

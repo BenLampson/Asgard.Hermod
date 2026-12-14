@@ -6260,4 +6260,83 @@ Address: {2}</value></data>
   <data name="McpBlockWholePreview" xml:space="preserve"><value>All locations in {0} will be blocked.</value></data>
   <data name="McpSaveScope" xml:space="preserve"><value>Block this scope</value></data>
   <data name="McpBrowseLocation" xml:space="preserve"><value>Browse locations</value></data>
+  <data name="DbSyncStale" xml:space="preserve"><value>The source, target, or reviewed changes have changed. Compare again before applying.</value></data>
+  <data name="DbSyncAmbiguousKey" xml:space="preserve"><value>A primary key could not be matched unambiguously. Data comparison stopped.</value></data>
+  <data name="DbSyncSelectionInvalid" xml:space="preserve"><value>Choose two available databases and their schemas.</value></data>
+  <data name="DbSyncEngineMismatch" xml:space="preserve"><value>Choose a target that uses the same database engine as the source.</value></data>
+  <data name="DbSyncTargetTable" xml:space="preserve"><value>This table exists only on the target and will be retained.</value></data>
+  <data name="DbSyncCreateTable" xml:space="preserve"><value>Create the missing table.</value></data>
+  <data name="DbSyncCreateManual" xml:space="preserve"><value>This table is missing on the target. Its definition requires manual creation.</value></data>
+  <data name="DbSyncTableProperties" xml:space="preserve"><value>The table options, keys, indexes, or constraints differ and require review.</value></data>
+  <data name="DbSyncColumnManual" xml:space="preserve"><value>Column {0} is missing on the target and requires a manual change.</value></data>
+  <data name="DbSyncTargetColumn" xml:space="preserve"><value>Column {0} exists only on the target and will be retained.</value></data>
+  <data name="DbSyncColumnChanged" xml:space="preserve"><value>Column {0} has a different definition on the target and requires review.</value></data>
+  <data name="DbSyncColumnOrder" xml:space="preserve"><value>The common columns appear in a different order.</value></data>
+  <data name="DbSyncAddColumn" xml:space="preserve"><value>Append column {0} to the target table.</value></data>
+  <data name="DbSyncDataNeedsStructure" xml:space="preserve"><value>Rows were skipped. Match the table structures, then compare again.</value></data>
+  <data name="DbSyncDataUnsupported" xml:space="preserve"><value>Rows were skipped. Automatic data sync requires a supported, writable table with a primary key.</value></data>
+  <data name="DbSyncDataLimit" xml:space="preserve"><value>Rows were skipped. Each side must fit within {0} rows and {1} MiB per table.</value></data>
+  <data name="DbSyncRowCounts" xml:space="preserve"><value>Insert {0} rows and update {1} rows on the target.</value></data>
+  <data name="DbSyncRowsRetained" xml:space="preserve"><value>The target has {0} additional rows that will be retained.</value></data>
+  <data name="DbSyncTitle" xml:space="preserve"><value>Compare and sync databases</value></data>
+  <data name="DbSyncSource" xml:space="preserve"><value>Source database</value></data>
+  <data name="DbSyncTarget" xml:space="preserve"><value>Target database</value></data>
+  <data name="DbSyncMode" xml:space="preserve"><value>Compare</value></data>
+  <data name="DbSyncBoth" xml:space="preserve"><value>Structure and data</value></data>
+  <data name="DbSyncChanges" xml:space="preserve"><value>Differences</value></data>
+  <data name="DbSyncAction" xml:space="preserve"><value>Apply to target</value></data>
+  <data name="DbSyncReview" xml:space="preserve"><value>Keep as is</value></data>
+  <data name="DbSyncPreview" xml:space="preserve"><value>Compare again</value></data>
+  <data name="DbSyncApply" xml:space="preserve"><value>Sync to target</value></data>
+  <data name="DbSyncNoneAvailable" xml:space="preserve"><value>Save a MySQL or PostgreSQL connection to start comparing databases.</value></data>
+  <data name="DbSyncSameEndpoint" xml:space="preserve"><value>The source and target are the same. Choose a different database or schema.</value></data>
+  <data name="DbSyncNoDatabases" xml:space="preserve"><value>No databases are available for this connection.</value></data>
+  <data name="DbSyncNoSchemas" xml:space="preserve"><value>No schemas are available in this database.</value></data>
+  <data name="DbSyncLoading" xml:space="preserve"><value>Loading catalog…</value></data>
+  <data name="DbSyncComparing" xml:space="preserve"><value>Comparing source and target…</value></data>
+  <data name="DbSyncApplying" xml:space="preserve"><value>Applying the reviewed changes to the target…</value></data>
+  <data name="DbSyncNoChanges" xml:space="preserve"><value>The comparison found no differences.</value></data>
+  <data name="DbSyncDetails" xml:space="preserve"><value>Details</value></data>
+  <data name="DbSyncColumnDefinitions" xml:space="preserve"><value>Source: {0}&#xA;Target: {1}</value></data>
+  <data name="DbSyncCanceled" xml:space="preserve"><value>The comparison was canceled.</value></data>
+  <data name="DbSyncWriteInterrupted" xml:space="preserve"><value>The write was interrupted. Compare again to check the target.</value></data>
+  <data name="DbSyncScopeFormat" xml:space="preserve"><value>{0} ({1}) / {2} / {3}</value></data>
+  <data name="DbSyncDatabaseScopeFormat" xml:space="preserve"><value>{0} ({1}) / {2}</value></data>
+  <data name="DbSyncWriteFailed" xml:space="preserve"><value>Sync did not finish. Compare again to check the target before applying more changes.</value></data>
+  <data name="DbSyncStructure" xml:space="preserve"><value>Table structure</value></data>
+  <data name="DbSyncData" xml:space="preserve"><value>Table data</value></data>
+  <data name="DbSyncChooseConnection" xml:space="preserve"><value>Choose a connection</value></data>
+  <data name="DbSyncChooseDatabase" xml:space="preserve"><value>Choose a database</value></data>
+  <data name="DbSyncDatabaseSchema" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="DbSyncSwap" xml:space="preserve"><value>Swap source and target</value></data>
+  <data name="DbSyncTableHeading" xml:space="preserve"><value>Table</value></data>
+  <data name="DbSyncChangeHeading" xml:space="preserve"><value>Difference</value></data>
+  <data name="DbSyncActionHeading" xml:space="preserve"><value>Action</value></data>
+  <data name="DbSyncSelectTitle" xml:space="preserve"><value>Select databases</value></data>
+  <data name="DbSyncReviewTitle" xml:space="preserve"><value>Select changes to sync</value></data>
+  <data name="DbSyncSelectHint" xml:space="preserve"><value>Read from the database on the left. Changes are written to the database on the right after you confirm.</value></data>
+  <data name="DbSyncReviewHint" xml:space="preserve"><value>Check the changes to sync. Select a row to inspect its details.</value></data>
+  <data name="DbSyncChangesInvalid" xml:space="preserve"><value>Select one or more applicable changes from this comparison.</value></data>
+  <data name="DbSyncSaveProfile" xml:space="preserve"><value>Save profile</value></data>
+  <data name="DbSyncLoadProfile" xml:space="preserve"><value>Load profile</value></data>
+  <data name="DbSyncOptions" xml:space="preserve"><value>Options</value></data>
+  <data name="DbSyncCompare" xml:space="preserve"><value>Compare</value></data>
+  <data name="DbSyncSelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="DbSyncSelectNone" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="DbSyncPreviewSelected" xml:space="preserve"><value>Preview selected changes</value></data>
+  <data name="DbSyncExecutionPreviewTitle" xml:space="preserve"><value>Execution preview</value></data>
+  <data name="DbSyncResultTitle" xml:space="preserve"><value>Sync result</value></data>
+  <data name="DbSyncNotSelected" xml:space="preserve"><value>Skip</value></data>
+  <data name="DbSyncSelectionSummary" xml:space="preserve"><value>{0} differences, {1} available to sync, {2} selected.</value></data>
+  <data name="DbSyncConfirmSelected" xml:space="preserve"><value>Sync the {0} selected changes from {1} to {2}?</value></data>
+  <data name="DbSyncSuccess" xml:space="preserve"><value>Sync complete</value></data>
+  <data name="DbSyncCompletedSelected" xml:space="preserve"><value>Applied {0} selected changes to {1} in {2:N1} seconds.</value></data>
+  <data name="DbSyncProfileFilter" xml:space="preserve"><value>Hermod sync profiles (*.hermod-sync.json)|*.hermod-sync.json</value></data>
+  <data name="DbSyncProfileInvalid" xml:space="preserve"><value>This sync profile is invalid or uses an unsupported version.</value></data>
+  <data name="DbSyncProfileMissing" xml:space="preserve"><value>A connection, database, or schema in this profile is unavailable. Check the saved connections and try again.</value></data>
+  <data name="DbSyncProfileSaved" xml:space="preserve"><value>The sync profile was saved.</value></data>
+  <data name="DbSyncProfileLoaded" xml:space="preserve"><value>Profile loaded. Choose Compare to check the current differences.</value></data>
+  <data name="DbSyncProfileLoading" xml:space="preserve"><value>Loading the saved database selections…</value></data>
+  <data name="DbSyncAppendOrder" xml:space="preserve"><value>Missing columns are appended to the target table. Its final column order will differ from the source.</value></data>
+  <data name="DbSyncProfileTooLarge" xml:space="preserve"><value>The saved selection exceeds the 4 MiB profile limit.</value></data>
 </root>
