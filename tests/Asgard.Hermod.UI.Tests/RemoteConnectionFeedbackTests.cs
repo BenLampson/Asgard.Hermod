@@ -24,14 +24,19 @@ public sealed class RemoteConnectionFeedbackTests(WpfTestFixture fixture)
             Assert.True(model.Connection.IsConnecting); Assert.True(layout.IsOverlayOpen); Assert.Equal(size, layout.RenderSize);
             await WindowPreviewCapture.VerifyAsync(window, "ssh-common-connection-loading");
             var connection = new SshTestConnection(); pending.SetResult(connection); await opening;
-            connection.Output("history"); await SshWorkspaceTests.UntilAsync(() => model.Session!.GetVisibleText().Contains("history", StringComparison.Ordinal));
+            await WindowTestVisuals.UpdateLayoutAsync(window);
+            var session = Assert.IsType<Asgard.Hermod.WinTerminal.TerminalSession>(model.Session);
+            // 首次调整终端大小可能将输出移入滚动历史，断线保留检查应覆盖整个会话。
+            connection.Output("history");
+            await SshWorkspaceTests.UntilAsync(() => session.GetAllText().Contains("history", StringComparison.Ordinal));
             connection.End(); await SshWorkspaceTests.UntilAsync(() => model.Connection.IsDisconnected);
-            Assert.False(model.Connection.IsOpen); Assert.True(model.Connection.HasError); Assert.True(model.ReconnectCommand.CanExecute(null)); Assert.Contains("history", model.Session!.GetVisibleText());
+            Assert.False(model.Connection.IsOpen); Assert.True(model.Connection.HasError); Assert.True(model.ReconnectCommand.CanExecute(null));
+            Assert.Same(session, model.Session); Assert.Contains("history", session.GetAllText());
             await WindowTestVisuals.UpdateLayoutAsync(window); Assert.Equal(size, layout.RenderSize);
             await WindowPreviewCapture.VerifyAsync(window, "ssh-common-connection-interrupted");
             factory.Handler = _ => throw new IOException("password=hidden-secret"); await model.ReconnectCommand.ExecuteAsync();
             Assert.True(model.Connection.HasError); Assert.DoesNotContain("hidden-secret", model.Connection.Error);
-            Assert.Contains("history", model.Session!.GetVisibleText());
+            Assert.Same(session, model.Session); Assert.Contains("history", session.GetAllText());
         }
         finally { window.Close(); }
     });
