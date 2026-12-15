@@ -20,6 +20,7 @@ public sealed class ObjectStorageFolderPropertiesViewModel : ObjectStorageDialog
         _scan = scan;
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Location = bucket.Name + "/" + prefix;
+        BucketAccessSummary = Text.Format("StorageBucketAccessSummary", ObjectStoragePresentation.BucketAccess(bucket.AccessMode));
         Name = prefix.Length == 0 ? bucket.Name : prefix.TrimEnd('/').Split('/').Last();
         StartCommand = new AsyncRelayCommand(_ => StartAsync(), _ => !IsDisposed && !IsRunning && !IsComplete && !_lifetime.IsCancellationRequested);
         StopCommand = new RelayCommand(_ => _operation?.Cancel(), _ => IsRunning && !IsDisposed);
@@ -29,6 +30,8 @@ public sealed class ObjectStorageFolderPropertiesViewModel : ObjectStorageDialog
     public string Name { get; }
     /// <summary>完整远端位置，不受随后页面导航影响。</summary>
     public string Location { get; }
+    /// <summary>所属仓库的读写权限，与目录统计独立显示。</summary>
+    public string BucketAccessSummary { get; }
     /// <summary>显式开始或失败后重试。</summary>
     public AsyncRelayCommand StartCommand { get; }
     /// <summary>取消枚举，保留窗口且不将部分计数显示成结果。</summary>

@@ -6,6 +6,53 @@ namespace Asgard.Hermod.UI.Tests;
 /// <summary>以真实官方 SDK 验证列表分页、容器区域、元数据、权限和只读临时链接。</summary>
 public sealed class AliyunOssObjectStorageReadTests
 {
+    /// <summary>按仓库所在区域读 ACL，部分拒绝不会丢失仓库或其他 ACL。</summary>
+    [Theory]
+    [InlineData("private", ObjectStorageBucketAccessMode.Private)]
+    [InlineData("public-read", ObjectStorageBucketAccessMode.PublicRead)]
+    [InlineData("public-read-write", ObjectStorageBucketAccessMode.PublicReadWrite)]
+    [InlineData("unexpected", ObjectStorageBucketAccessMode.Unknown)]
+    public async Task BrowserBuckets_ReadAclInEachBucketRegionAndPreserveDeniedBucket(string grant, ObjectStorageBucketAccessMode mode)
+    {
+        var requestedHosts = new System.Collections.Concurrent.ConcurrentBag<string>();
+        using var handler = new StorageTestHttpHandler((request, _) =>
+        {
+            string host = request.RequestUri!.Host;
+            requestedHosts.Add(host);
+            Assert.Equal(HttpMethod.Get, request.Method);
+            if (host == "oss-cn-hangzhou.aliyuncs.com")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("<ListAllMyBucketsResult><Buckets>" +
+                        "<Bucket><Name>visible-bucket</Name><Region>cn-beijing</Region></Bucket>" +
+                        "<Bucket><Name>denied-bucket</Name><Region>cn-chengdu</Region></Bucket>" +
+                        "</Buckets></ListAllMyBucketsResult>"),
+                });
+
+            Assert.Contains("acl", request.RequestUri.Query);
+            return Task.FromResult(host == "visible-bucket.oss-cn-beijing.aliyuncs.com"
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent($"<AccessControlPolicy><AccessControlList><Grant>{grant}</Grant></AccessControlList></AccessControlPolicy>"),
+                }
+                : new HttpResponseMessage(HttpStatusCode.Forbidden)
+                {
+                    Content = new StringContent("<Error><Code>AccessDenied</Code></Error>"),
+                });
+        });
+        var configuration = new ObjectStorageTestConfigurationService(AliyunOssResourceTestClient.Options());
+        var provider = new AliyunOssObjectStorageProvider(new StorageTestHttpClientFactory(handler));
+        var service = new LocalObjectStorageService(configuration, new ObjectStorageClientFactory([provider]));
+
+        var buckets = await service.ListBucketsAsync("saved-instance", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["denied-bucket", "visible-bucket"], buckets.Select(bucket => bucket.Name));
+        Assert.Equal(ObjectStorageBucketAccessMode.Unknown, buckets[0].AccessMode);
+        Assert.Equal(mode, buckets[1].AccessMode);
+        Assert.Equal(["denied-bucket.oss-cn-chengdu.aliyuncs.com", "oss-cn-hangzhou.aliyuncs.com", "visible-bucket.oss-cn-beijing.aliyuncs.com"],
+            requestedHosts.Order(StringComparer.Ordinal));
+    }
+
     /// <summary>SDK 的过期临时凭据被识别为认证失效，原始响应和令牌不会进入界面错误。</summary>
     [Theory]
     [InlineData("SecurityTokenExpired")]

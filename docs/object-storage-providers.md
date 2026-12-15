@@ -9,6 +9,14 @@ The bucket name is the first breadcrumb. Click it to return to that bucket's
 root from any folder, or click a folder in the path to return to that level.
 The arrow beside the bucket name opens the searchable bucket list.
 
+Hermod displays OSS bucket ACLs in the bucket picker, below the current path,
+and in folder and object details. An object with the default ACL shows that it
+inherits the bucket ACL, including its configured mode when available. Bucket
+ACL lookup uses `oss:GetBucketAcl` in each bucket's region. A denied, failed or
+timed-out lookup displays an unknown value and preserves bucket browsing.
+Hermod displays the configured ACL. Access policies can also affect whether
+a request is allowed.
+
 Editing keeps the instance type fixed and allows switching its storage provider.
 The selected provider determines the connection fields, endpoint and signing protocol.
 Switching clears the previous provider's connection fields and requires a successful

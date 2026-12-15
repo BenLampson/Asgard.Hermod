@@ -23,7 +23,40 @@ public sealed partial class LocalObjectStorageService : IObjectStorageService
     /// <inheritdoc />
     public Task<IReadOnlyList<ObjectStorageBucket>> ListBucketsAsync(string instanceId,
         CancellationToken cancellationToken = default) => ExecuteAsync(instanceId, null,
-            client => client.ListBucketsAsync(cancellationToken), cancellationToken);
+            async (client, options) =>
+            {
+                var buckets = await client.ListBucketsAsync(cancellationToken).ConfigureAwait(false);
+                if (client is not IObjectStorageBucketAccessClient || buckets.Count == 0) return buckets;
+                return await ReadBucketAccessModesAsync(options, buckets, cancellationToken).ConfigureAwait(false);
+            }, cancellationToken);
+
+    /// <summary>按仓库所在区域并发读取 ACL；权限或网络问题仍保留可浏览的仓库。</summary>
+    private async Task<IReadOnlyList<ObjectStorageBucket>> ReadBucketAccessModesAsync(InstanceConnectionOptions options,
+        IReadOnlyList<ObjectStorageBucket> buckets, CancellationToken cancellationToken)
+    {
+        var result = buckets.Select(bucket => bucket with { AccessMode = ObjectStorageBucketAccessMode.Unknown }).ToArray();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(6));
+        try
+        {
+            await Parallel.ForEachAsync(Enumerable.Range(0, result.Length),
+                new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = deadline.Token },
+                async (index, token) =>
+                {
+                    var bucket = result[index];
+                    try
+                    {
+                        using var client = _clients.CreateClient(options, bucket.Region);
+                        if (client is IObjectStorageBucketAccessClient access)
+                            result[index] = bucket with { AccessMode = await access.GetBucketAccessModeAsync(bucket.Name, token).ConfigureAwait(false) };
+                    }
+                    catch (Exception) when (!token.IsCancellationRequested) { }
+                }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested) { }
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
 
     /// <inheritdoc />
     public Task<ObjectStoragePage> ListObjectsAsync(string instanceId, ObjectStorageBucket bucket, string prefix,
@@ -139,8 +172,12 @@ public sealed partial class LocalObjectStorageService : IObjectStorageService
         }, cancellationToken);
 
     /// <summary>所有资源能力统一从已保存实例恢复配置，不把第三方异常直接返回给视图。</summary>
+    private Task<T> ExecuteAsync<T>(string instanceId, ObjectStorageBucket? bucket,
+        Func<IObjectStorageClient, Task<T>> operation, CancellationToken cancellationToken) =>
+        ExecuteAsync(instanceId, bucket, (client, _) => operation(client), cancellationToken);
+
     private async Task<T> ExecuteAsync<T>(string instanceId, ObjectStorageBucket? bucket,
-        Func<IObjectStorageClient, Task<T>> operation, CancellationToken cancellationToken)
+        Func<IObjectStorageClient, InstanceConnectionOptions, Task<T>> operation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         IObjectStorageClient? client = null;
@@ -154,7 +191,7 @@ public sealed partial class LocalObjectStorageService : IObjectStorageService
                 cancellationToken).ConfigureAwait(false);
             if (options is null) throw ObjectStorageException.FromResource("TheInstanceConfigurationNoLongerExistsConfigureTheInstanceAgain", "InstanceNotFound");
             client = _clients.CreateClient(options, bucket?.Region);
-            return await operation(client).ConfigureAwait(false);
+            return await operation(client, options).ConfigureAwait(false);
         }
         catch (ObjectStorageException) { throw; }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

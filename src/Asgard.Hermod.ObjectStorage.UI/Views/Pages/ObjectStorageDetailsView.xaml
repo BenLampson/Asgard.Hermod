@@ -70,9 +70,12 @@
                         <TextBlock Text="{loc:Loc Size}" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Column="1" Text="{Binding DetailSize}" Style="{StaticResource OssMetadataValue}" />
                         <TextBlock Grid.Row="1" Text="{loc:Loc Updated}" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetailModified}" Style="{StaticResource OssMetadataValue}" />
                         <TextBlock Grid.Row="2" Text="{loc:Loc StorageClass}" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetailStorageClass}" Style="{StaticResource OssMetadataValue}" />
-                        <TextBlock Grid.Row="3" Text="{loc:Loc AccessPermissions}" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetailAccess}" Style="{StaticResource OssMetadataValue}" />
+                        <TextBlock Grid.Row="3" Text="{loc:Loc StorageObjectAccess}" TextWrapping="Wrap" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetailAccess}" Style="{StaticResource OssMetadataValue}" />
                         <TextBlock Grid.Row="4" Text="{loc:Loc ContentType}" Style="{StaticResource OssMetadataLabel}" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DetailContentType}" Style="{StaticResource OssMetadataValue}" />
                     </Grid>
+                    <TextBlock Text="{Binding BucketAccessSummary}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               Visibility="{Binding HasDetailSelection, Converter={StaticResource OssDetailVisible}}" />
                     <Border BorderBrush="{DynamicResource LineSoftBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Visibility="{Binding HasDetailSelection, Converter={StaticResource OssDetailVisible}}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Command="{Binding CopyKeyCommand}" Style="{StaticResource IconButton}" Width="19" Height="19" Padding="3" ToolTip="{loc:Loc CopyObjectKey}"><controls:IconView Kind="copy" Width="13" Height="13" /></Button><TextBlock Text="{loc:Loc ObjectKey}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" /></DockPanel>

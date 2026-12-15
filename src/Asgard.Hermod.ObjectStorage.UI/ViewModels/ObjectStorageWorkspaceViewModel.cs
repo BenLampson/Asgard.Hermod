@@ -109,6 +109,9 @@ public sealed partial class ObjectStorageWorkspaceViewModel : WorkspacePageViewM
         get => _selectedBucket;
         set { if (value is not null && value != _selectedBucket && !IsClosed) _ = NavigateAsync(value, ""); }
     }
+    /// <summary>当前仓库的读写权限，供路径和详情展示。</summary>
+    public string BucketAccessSummary => SelectedBucket is { } bucket
+        ? Text.Format("StorageBucketAccessSummary", ObjectStoragePresentation.BucketAccess(bucket.AccessMode)) : "";
     /// <summary>当前目录前缀，非空时包含结尾的斜杠。</summary>
     public string Prefix => _prefix;
     /// <summary>当前上传、删除或创建窗口中的明确位置。</summary>
@@ -329,6 +332,7 @@ public sealed partial class ObjectStorageWorkspaceViewModel : WorkspacePageViewM
             }
         }
         OnPropertyChanged(nameof(BucketBreadcrumb));
+        OnPropertyChanged(nameof(BucketAccessSummary));
         OnPropertyChanged(nameof(DirectoryBreadcrumbs));
     }
     /// <summary>刷新勾选统计与批量操作条件。</summary>

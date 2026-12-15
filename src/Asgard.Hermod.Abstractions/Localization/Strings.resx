@@ -2027,6 +2027,15 @@
   <data name="StorageServiceUnavailable" xml:space="preserve"><value>The storage service is temporarily unavailable. Try again later.</value></data>
   <data name="StorageInvalidResponse" xml:space="preserve"><value>The storage service returned an unverifiable response. Try again later.</value></data>
   <data name="StorageAccessPolicyHint" xml:space="preserve"><value>Determined by bucket policies and access controls</value></data>
+  <data name="StorageAccessByPolicy" xml:space="preserve"><value>Policy-based access</value></data>
+  <data name="StorageBucketAccessSummary" xml:space="preserve"><value>Bucket access: {0}</value></data>
+  <data name="StorageBucketChoiceWithAccess" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="StorageObjectAccess" xml:space="preserve"><value>Object access</value></data>
+  <data name="StorageAclPrivate" xml:space="preserve"><value>Private</value></data>
+  <data name="StorageAclPublicRead" xml:space="preserve"><value>Public read</value></data>
+  <data name="StorageAclPublicReadWrite" xml:space="preserve"><value>Public read/write</value></data>
+  <data name="StorageAclInherited" xml:space="preserve"><value>Inherits bucket ACL</value></data>
+  <data name="StorageAclInheritedWithMode" xml:space="preserve"><value>Inherits bucket ACL ({0})</value></data>
   <data name="StorageDeletePartialFailure" xml:space="preserve"><value>Some objects could not be deleted. Refresh the list before retrying.</value></data>
   <data name="StorageLinkLifetimeInvalid" xml:space="preserve"><value>Temporary links must expire within seven days. Temporary credentials may expire sooner.</value></data>
   <data name="StorageConditionalVersionedUnsupported" xml:space="preserve"><value>This service cannot guarantee a non-overwriting upload to a versioned bucket. Explicitly choose overwrite, or use an unversioned bucket.</value></data>

@@ -28,7 +28,8 @@ public sealed class ObjectStorageBreadcrumbHeadlessTests(WpfTestFixture fixture)
             themes.SetTheme(theme);
             var service = new ObjectStorageTestService
             {
-                Buckets = [new("md-custom-service-assets", "example")],
+                Buckets = [new("md-custom-service-assets", "example") { AccessMode = ObjectStorageBucketAccessMode.PublicRead }],
+                DetailsHandler = (_, _, key, _) => Task.FromResult(new ObjectStorageObjectDetails(key, 2048, null, "Standard", "application/json", "default")),
                 ListObjectsHandler = (_, _, prefix, _, _, _) => Task.FromResult<ObjectStoragePage>(prefix switch
                 {
                     "" => new([new("bridge/", true), new("test/", true)]),
@@ -49,6 +50,10 @@ public sealed class ObjectStorageBreadcrumbHeadlessTests(WpfTestFixture fixture)
             Assert.Equal(bucket.Name, label.Text);
             Assert.Equal(Text.Format("OpenBucketRoot", bucket.Name), AutomationProperties.GetName(root));
             Assert.Equal(Text.Get("SwitchBucket"), AutomationProperties.GetName((Button)selector.FindName("TriggerButton")));
+            string access = language == "en" ? "Public read" : "公共读";
+            Assert.Equal(Text.Format("StorageBucketChoiceWithAccess", bucket.Name, access), Assert.Single(selector.Options).Label);
+            Assert.Contains(WindowTestVisuals.Descendants<TextBlock>(list),
+                text => text.Text == Text.Format("StorageBucketAccessSummary", access) && text.Visibility == Visibility.Visible);
             Assert.True(model.BucketBreadcrumb!.IsCurrent);
             AssertFullNameOnOneLine(label);
             Capture(surface, $"bucket-root-{language}");
@@ -69,6 +74,7 @@ public sealed class ObjectStorageBreadcrumbHeadlessTests(WpfTestFixture fixture)
             await model.SearchAsync("manifest", token);
             var file = model.Entries.Single(entry => !entry.IsDirectory);
             await model.SelectEntryAsync(file, token);
+            Assert.Equal(language == "en" ? "Inherits bucket ACL (Public read)" : "继承仓库权限（公共读）", model.DetailAccess);
             file.IsChecked = true;
             int reads = service.ListCalls.Count;
             await Invoke(root);
@@ -121,7 +127,8 @@ public sealed class ObjectStorageBreadcrumbHeadlessTests(WpfTestFixture fixture)
         await Layout((FrameworkElement)popup.Child, 280, 160);
         var options = (ListBox)selector.FindName("OptionsList");
         var item = Assert.IsType<ListBoxItem>(options.ItemContainerGenerator.ContainerFromIndex(0));
-        Assert.Equal(second.Name, Assert.Single(WindowTestVisuals.Descendants<TextBlock>(item)).Text);
+        Assert.Equal(Text.Format("StorageBucketChoiceWithAccess", second.Name, Text.Get("StorageAccessByPolicy")),
+            Assert.Single(WindowTestVisuals.Descendants<TextBlock>(item)).Text);
         Assert.True(item.ActualHeight > 32);
         Assert.Equal(reads, service.ListCalls.Count);
         Assert.Same(first, model.SelectedBucket);

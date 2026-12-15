@@ -4,7 +4,8 @@ using OssModels = AlibabaCloud.OSS.V2.Models;
 namespace Asgard.Hermod.Providers.AliyunOss;
 
 /// <summary>将官方 SDK 的远程对象能力转换为通用资源模型与安全错误。</summary>
-public sealed partial class AliyunOssObjectStorageClient(Oss.Client client) : IObjectStorageConnectionProbeClient, IObjectStorageBucketRegionClient
+public sealed partial class AliyunOssObjectStorageClient(Oss.Client client)
+    : IObjectStorageConnectionProbeClient, IObjectStorageBucketRegionClient, IObjectStorageBucketAccessClient
 {
     /// <summary>元数据和列表请求采用短期限；流上传由工厂提供较长传输期限。</summary>
     private static readonly Oss.OperationOptions ReadOptions = new() { ReadWriteTimeout = TimeSpan.FromSeconds(20) };
@@ -75,7 +76,8 @@ public sealed partial class AliyunOssObjectStorageClient(Oss.Client client) : IO
             {
                 OssModels.GetObjectAclResult acl = await client.GetObjectAclAsync(new() { Bucket = bucket, Key = key },
                     ReadOptions, cancellationToken).ConfigureAwait(false);
-                accessControl = acl.Acl ?? Text.Get("Unknown");
+                accessControl = acl.Acl is "default" or "private" or "public-read" or "public-read-write"
+                    ? acl.Acl : Text.Get("ReadPermissionsUnknown");
             }
             catch (Exception error) when (!cancellationToken.IsCancellationRequested && AliyunOssErrors.IsAccessDenied(error))
             {

@@ -13,6 +13,8 @@ public partial class SearchableSelect : UserControl
     public static readonly DependencyProperty SelectedItemProperty = DependencyProperty.Register(nameof(SelectedItem), typeof(object), typeof(SearchableSelect), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectionChanged));
     /// <summary>用于选项名称及筛选的文本属性路径。</summary>
     public static readonly DependencyProperty DisplayMemberPathProperty = DependencyProperty.Register(nameof(DisplayMemberPath), typeof(string), typeof(SearchableSelect), new PropertyMetadata("", OnDisplayPathChanged));
+    /// <summary>可使用原始选项生成包含额外信息的显示文本。</summary>
+    public static readonly DependencyProperty OptionLabelConverterProperty = DependencyProperty.Register(nameof(OptionLabelConverter), typeof(IValueConverter), typeof(SearchableSelect), new PropertyMetadata(null, OnDisplayPathChanged));
     /// <summary>选择框前缀图标，可以省略。</summary>
     public static readonly DependencyProperty IconProperty = DependencyProperty.Register(nameof(Icon), typeof(string), typeof(SearchableSelect), new PropertyMetadata(""));
     /// <summary>由相邻控件展示选中名称时，触发按钮可以只保留下拉箭头。</summary>
@@ -36,6 +38,8 @@ public partial class SearchableSelect : UserControl
     public object? SelectedItem { get => GetValue(SelectedItemProperty); set => SetValue(SelectedItemProperty, value); }
     /// <summary>选项文本属性路径。</summary>
     public string DisplayMemberPath { get => (string)GetValue(DisplayMemberPathProperty); set => SetValue(DisplayMemberPathProperty, value); }
+    /// <summary>未提供转换器时使用显示属性路径。</summary>
+    public IValueConverter? OptionLabelConverter { get => (IValueConverter?)GetValue(OptionLabelConverterProperty); set => SetValue(OptionLabelConverterProperty, value); }
     /// <summary>选择框的可选前缀图标。</summary>
     public string Icon { get => (string)GetValue(IconProperty); set => SetValue(IconProperty, value); }
     /// <summary>是否在触发按钮内展示选中名称。</summary>
@@ -90,8 +94,10 @@ public partial class SearchableSelect : UserControl
         Options.Clear();
         foreach (var value in all)
         {
-            string label = Label(value);
-            if (label.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)) Options.Add(new(value, label, Equals(value, SelectedItem)));
+            string name = Label(value);
+            if (!name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            string label = OptionLabelConverter?.Convert(value, typeof(string), null, CultureInfo.CurrentCulture) as string ?? name;
+            Options.Add(new(value, label, Equals(value, SelectedItem)));
         }
         HasOptions = Options.Count > 0;
         OptionCountText = Text.Format("TypeToFilter", Options.Count, all.Length);

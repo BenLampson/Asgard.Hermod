@@ -35,6 +35,28 @@ internal static class ObjectStoragePresentation
         _ => value
     };
 
+    /// <summary>显示仓库 ACL，保留读取失败与按策略授权的不同含义。</summary>
+    internal static string BucketAccess(ObjectStorageBucketAccessMode? mode) => Text.Get(mode switch
+    {
+        ObjectStorageBucketAccessMode.Private => "StorageAclPrivate",
+        ObjectStorageBucketAccessMode.PublicRead => "StorageAclPublicRead",
+        ObjectStorageBucketAccessMode.PublicReadWrite => "StorageAclPublicReadWrite",
+        null => "StorageAccessByPolicy",
+        _ => "ReadPermissionsUnknown",
+    });
+
+    /// <summary>对象明确采用继承模式时，同时显示已读取的仓库 ACL。</summary>
+    internal static string ObjectAccess(string access, ObjectStorageBucketAccessMode? bucketMode) => access switch
+    {
+        "default" when bucketMode is ObjectStorageBucketAccessMode.Private or ObjectStorageBucketAccessMode.PublicRead
+            or ObjectStorageBucketAccessMode.PublicReadWrite => Text.Format("StorageAclInheritedWithMode", BucketAccess(bucketMode)),
+        "default" => Text.Get("StorageAclInherited"),
+        "private" => Text.Get("StorageAclPrivate"),
+        "public-read" => Text.Get("StorageAclPublicRead"),
+        "public-read-write" => Text.Get("StorageAclPublicReadWrite"),
+        _ => access,
+    };
+
     /// <summary>未知异常使用固定文案，已清理的适配器错误才允许展示消息。</summary>
     internal static string Error(Exception exception, string fallback)
     {

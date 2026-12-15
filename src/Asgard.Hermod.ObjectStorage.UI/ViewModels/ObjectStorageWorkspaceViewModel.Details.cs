@@ -36,7 +36,8 @@ public sealed partial class ObjectStorageWorkspaceViewModel
     /// <summary>存储类型来自服务元数据。</summary>
     public string DetailStorageClass => ObjectStoragePresentation.StorageClass(Details?.StorageClass ?? SelectedEntry?.Entry.StorageClass ?? "");
     /// <summary>对象权限始终使用真实元数据，不假设公开访问。</summary>
-    public string DetailAccess => Details?.AccessControl ?? "—";
+    public string DetailAccess => Details is { } details
+        ? ObjectStoragePresentation.ObjectAccess(details.AccessControl, SelectedBucket?.AccessMode) : "—";
     /// <summary>文件的 Content-Type。</summary>
     public string DetailContentType => Details?.ContentType ?? "—";
     /// <summary>预览不执行脚本、HTML 或 Markdown，只呈现只读文本。</summary>

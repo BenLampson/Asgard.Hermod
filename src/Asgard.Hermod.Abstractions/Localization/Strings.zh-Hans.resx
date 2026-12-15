@@ -2027,6 +2027,15 @@
   <data name="StorageServiceUnavailable" xml:space="preserve"><value>存储服务暂时不可用，请稍后重试。</value></data>
   <data name="StorageInvalidResponse" xml:space="preserve"><value>存储服务返回了无法验证的响应，请稍后重试。</value></data>
   <data name="StorageAccessPolicyHint" xml:space="preserve"><value>由存储桶策略和访问控制共同决定</value></data>
+  <data name="StorageAccessByPolicy" xml:space="preserve"><value>按策略授权</value></data>
+  <data name="StorageBucketAccessSummary" xml:space="preserve"><value>仓库读写权限：{0}</value></data>
+  <data name="StorageBucketChoiceWithAccess" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="StorageObjectAccess" xml:space="preserve"><value>对象权限</value></data>
+  <data name="StorageAclPrivate" xml:space="preserve"><value>私有</value></data>
+  <data name="StorageAclPublicRead" xml:space="preserve"><value>公共读</value></data>
+  <data name="StorageAclPublicReadWrite" xml:space="preserve"><value>公共读写</value></data>
+  <data name="StorageAclInherited" xml:space="preserve"><value>继承仓库权限</value></data>
+  <data name="StorageAclInheritedWithMode" xml:space="preserve"><value>继承仓库权限（{0}）</value></data>
   <data name="StorageDeletePartialFailure" xml:space="preserve"><value>部分对象未能删除，请刷新列表后重试。</value></data>
   <data name="StorageLinkLifetimeInvalid" xml:space="preserve"><value>临时链接有效期必须在七天内；临时凭据可能会更早过期。</value></data>
   <data name="StorageConditionalVersionedUnsupported" xml:space="preserve"><value>此服务无法保证在版本化存储桶中上传时不覆盖对象。请明确选择覆盖，或使用未开启版本控制的存储桶。</value></data>
